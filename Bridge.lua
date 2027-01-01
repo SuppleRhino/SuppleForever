@@ -23,8 +23,22 @@ function Bridge.TrackPlan(record)
 		recipeID = record.recipeID,
 		name = record.recipeName,
 		icon = record.icon,
+		outputItemID = record.outputItemID,
+		targetCrafts = record.targetCrafts,
 	}
-	return CrafterUI.AddFromPlan(record.recipeID, quantity, recipeInfo)
+	return CrafterUI.AddFromPlan(record.recipeID, quantity, recipeInfo, record.lines)
+end
+
+-- Old add-ons still enabled would clobber globals and both write SuppleStonksDB.
+local isLoaded = (type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+if type(isLoaded) == "function" then
+	local checkFrame = CreateFrame("Frame")
+	checkFrame:RegisterEvent("PLAYER_LOGIN")
+	checkFrame:SetScript("OnEvent", function()
+		if isLoaded("SuppleStonks") or isLoaded("SuppleCrafter") then
+			print("|cffffd100SuppleForever|r: remove the old SuppleStonks and SuppleCrafter folders from Interface\\AddOns and /reload to avoid conflicts.")
+		end
+	end)
 end
 
 SLASH_SUPPLEFOREVER1 = "/sf"

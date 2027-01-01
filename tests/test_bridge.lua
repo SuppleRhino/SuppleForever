@@ -197,3 +197,73 @@ T.test("the Track plan button in the main window feeds the bridge end to end", f
 	T.equal(block.qtyBox:GetText(), tostring(record.targetCrafts))
 	T.equal(block.mats[1].need:GetText(), tostring(record.targetCrafts * 2))
 end)
+
+T.test("Track plan falls back to saved plan reagent lines when no schematic is loaded", function()
+	local world, ns = Setup({ schematics = {} })
+	local record = {
+		recipeID = 9999,
+		recipeName = "Many Reagents",
+		icon = 135139,
+		outputItemID = 71000,
+		targetCrafts = 3,
+		crafts = 3,
+		lines = { { itemID = 70001, name = "Bolt of Linen Cloth", qty = 2, price = 10 } },
+	}
+	local entry = ns.Bridge.TrackPlan(record)
+	T.isTrue(entry ~= nil, "plan lines supply the reagents when trade-skill data is absent")
+	T.equal(entry.quantity, 3)
+	local block = ns.Crafter.UI.GetRecipeBlocks()[1]
+	T.equal(block.name:GetText(), "Many Reagents")
+	T.equal(block.mats[1].name:GetText(), "Bolt of Linen Cloth")
+	T.equal(block.mats[1].need:GetText(), "6")
+
+	-- With neither a schematic nor plan lines, add fails cleanly and reports why.
+	local failed
+	Fake.WithPrintCapture(world, function()
+		failed = ns.Bridge.TrackPlan({
+			recipeID = 8888, recipeName = "No Data", targetCrafts = 2,
+		})
+	end)
+	T.isNil(failed, "no silent success when there is no reagent data")
+	T.equal(#ns.Crafter.UI.GetDB().recipes, 1, "no broken entry added")
+	local containsWarning = false
+	for _, message in ipairs(world.prints) do
+		if message:find("Could not read this recipe's reagents.", 1, true) then
+			containsWarning = true
+		end
+	end
+	T.isTrue(containsWarning, "failure is reported in chat")
+end)
+
+T.test("a plan above 999 crafts warns and clamps the tracker target", function()
+	local world, ns = Setup({ schematics = MakeSchematics() })
+	local entry
+	Fake.WithPrintCapture(world, function()
+		entry = ns.Bridge.TrackPlan({
+			recipeID = 100,
+			recipeName = "Runed Copper Rod",
+			outputItemID = 6218,
+			targetCrafts = 1500,
+			crafts = 1500,
+		})
+	end)
+	T.equal(entry.quantity, 999, "target clamped to the add-on limit")
+	local warned = false
+	for _, message in ipairs(world.prints) do
+		if message:find("caps targets at 999", 1, true) then warned = true end
+	end
+	T.isTrue(warned, "clamping is announced instead of silent")
+end)
+
+T.test("old add-ons still enabled produce a collision warning", function()
+	_G.IsAddOnLoaded = function(name)
+		return name == "SuppleStonks"
+	end
+	local world = Setup({ schematics = MakeSchematics() })
+	_G.IsAddOnLoaded = nil
+	local warned = false
+	for _, message in ipairs(world.prints) do
+		if message:find("remove the old SuppleStonks", 1, true) then warned = true end
+	end
+	T.isTrue(warned, "coexistence with old add-ons is called out")
+end)

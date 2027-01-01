@@ -1301,13 +1301,43 @@ RegisterPopup()
 --------------------------------------------------------------------------------
 
 -- Adds a recipe from a SuppleForever plan at its target craft quantity.
-function UI.AddFromPlan(recipeID, quantity, recipeInfo)
+-- `fallbackLines` are the plan's persisted reagent lines ({ itemID, name, qty }),
+-- used when trade-skill data for that profession is not loaded this session.
+function UI.AddFromPlan(recipeID, quantity, recipeInfo, fallbackLines)
 	if not db then
 		return nil
 	end
 	local info = recipeInfo or { recipeID = recipeID }
 	local schematic = GetRecipeSchematic(recipeID)
 	local data, reason = Core.BuildRecipeData(info, schematic, ITEM_LOOKUP_OPTIONS)
+	if not data and type(fallbackLines) == "table" and #fallbackLines > 0 then
+		local reagents = {}
+		for _, line in ipairs(fallbackLines) do
+			local itemID = tonumber(line.itemID)
+			if itemID and itemID > 0 then
+				local lineName = line.name
+				if type(lineName) ~= "string" or lineName == "" then
+					lineName = nil
+				end
+				reagents[#reagents + 1] = {
+					name = lineName or GetItemName(itemID) or Core.UNKNOWN_ITEM_NAME,
+					icon = GetItemIcon(itemID),
+					quantity = Core.NormalizeQuantity(line.qty),
+					itemIDs = { itemID },
+				}
+			end
+		end
+		if #reagents > 0 then
+			data = {
+				recipeID = recipeID,
+				name = (type(info.name) == "string" and info.name ~= "")
+					and info.name or ("Recipe " .. tostring(recipeID)),
+				icon = info.icon or GetItemIcon(info.outputItemID),
+				outputItemID = tonumber(info.outputItemID),
+				reagents = reagents,
+			}
+		end
+	end
 	if not data then
 		if reason == "no_reagents" then
 			Print("This recipe has no trackable reagents.")
@@ -1315,6 +1345,11 @@ function UI.AddFromPlan(recipeID, quantity, recipeInfo)
 			Print("Could not read this recipe's reagents.")
 		end
 		return nil
+	end
+	quantity = Core.NormalizeQuantity(quantity)
+	if tonumber(recipeInfo and recipeInfo.targetCrafts) and tonumber(recipeInfo.targetCrafts) > Core.MAX_QUANTITY then
+		Print("The plan asks for " .. tostring(recipeInfo.targetCrafts)
+			.. " crafts; the tracker caps targets at " .. Core.MAX_QUANTITY .. ".")
 	end
 	Core.AddRecipe(db, data)
 	Core.SetQuantity(db, recipeID, quantity)

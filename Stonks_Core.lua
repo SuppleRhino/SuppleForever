@@ -345,7 +345,10 @@ ns.eventFrame = eventFrame
 function ns.On(event, fn)
   if not ns.handlers[event] then
     ns.handlers[event] = {}
-    pcall(eventFrame.RegisterEvent, eventFrame, event)
+    local ok = pcall(eventFrame.RegisterEvent, eventFrame, event)
+    if not ok then
+      ns.Print("could not register event " .. tostring(event))
+    end
   end
   ns.handlers[event][#ns.handlers[event] + 1] = fn
 end
@@ -367,7 +370,6 @@ ns.On("ADDON_LOADED", function(loadedAddon)
   ns.Recipes.Init()
   ns.Scanner.Init()
   ns.UI.Init()
-  ns.Print("v" .. (ns.VERSION or "1.0.0") .. " loaded. Type /sf to open.")
 end)
 
 ns.On("PLAYER_ENTERING_WORLD", function()

@@ -678,7 +678,7 @@ local function buildBottomBar(parent)
     GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
     GameTooltip:SetText("Scan Auction House", 1, 0.82, 0)
     GameTooltip:AddLine("Records the lowest price for every material and every recipe you can make. The Auction House must be open while scanning.", 1, 1, 1, true)
-    GameTooltip:AddLine("SuppleStonks only reads listings; it never buys or lists items for you.", 0.659, 0.6, 0.498, true)
+    GameTooltip:AddLine("SuppleForever only reads listings; it never buys or lists items for you.", 0.659, 0.6, 0.498, true)
     GameTooltip:Show()
   end)
   scanButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -729,7 +729,7 @@ local function buildEmptyBody(parent)
   local title = Font(body, "GameFontNormalLarge", "No auction prices yet", COLOR.gold)
   title:SetPoint("TOP", icon, "BOTTOM", 0, -14)
   local lead = Font(body, "GameFontHighlightSmall",
-    "Open the Auction House in game, then press |cffffd100Scan Auction House|r. SuppleStonks records the lowest price for every material and every recipe you can make.",
+    "Open the Auction House in game, then press |cffffd100Scan Auction House|r. SuppleForever records the lowest price for every material and every recipe you can make.",
     COLOR.white)
   lead:SetWordWrap(true)
   lead:SetPoint("TOPLEFT", title, "BOTTOMLEFT", -105, -12)
@@ -743,7 +743,7 @@ local function buildEmptyBody(parent)
   line2:SetPoint("TOPLEFT", line1, "BOTTOMLEFT", 0, -4)
   line2:SetPoint("RIGHT", line1, "RIGHT", 0, 0)
   local hint = Font(body, "GameFontHighlightSmall",
-    "The Auction House must be open while scanning. SuppleStonks only reads listings; it never buys or lists items for you.",
+    "The Auction House must be open while scanning. SuppleForever only reads listings; it never buys or lists items for you.",
     COLOR.disabled)
   hint:SetWordWrap(true)
   hint:SetPoint("TOPLEFT", line2, "BOTTOMLEFT", -24, -14)
@@ -895,8 +895,8 @@ local function layout()
   topRow:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, 0)
   tabsRow:ClearAllPoints()
   tabsRow:SetPoint("TOPLEFT", topRow, "TOPLEFT", 0, 6)
-  tabsRow:SetWidth(math.max(10, contentW * (narrow and 0.36 or 0.45)))
   local narrow = contentW < 900
+  tabsRow:SetWidth(math.max(10, contentW * (narrow and 0.36 or 0.45)))
   widgets.search:SetWidth(narrow and 130 or 170)
   widgets.sortButton:SetWidth(narrow and 128 or 150)
   widgets.search:ClearAllPoints()
@@ -1430,16 +1430,19 @@ function M.DrawDetail()
     d.trackButton:SetPoint("TOPLEFT", detailChild, "TOPLEFT", 0, -y)
     d.trackButton:SetScript("OnClick", function()
       local record = saveCurrentPlan()
-      if record and ns.Bridge and ns.Bridge.TrackPlan then
-        ns.Bridge.TrackPlan(record)
-        d.sentNote:SetText("Added to the SuppleForever tracker.")
-        d.sentNote:Show()
-        C_Timer.After(3, function()
-          if d.sentNote:GetText() == "Added to the SuppleForever tracker." then
-            d.sentNote:Hide()
-          end
-        end)
+      if not record or not ns.Bridge or not ns.Bridge.TrackPlan then
+        return
       end
+      local entry = ns.Bridge.TrackPlan(record)
+      local message = entry and "Added to the SuppleForever tracker."
+        or "Could not add this recipe to the SuppleForever tracker."
+      d.sentNote:SetText(message)
+      d.sentNote:Show()
+      C_Timer.After(3, function()
+        if d.sentNote:GetText() == message then
+          d.sentNote:Hide()
+        end
+      end)
     end)
     d.trackButton:Show()
     d.sendButton:ClearAllPoints()
@@ -1596,7 +1599,7 @@ function M.Refresh()
     addMessageRow("Open a profession window (Tailoring, Leatherworking, Blacksmithing, Alchemy, Engineering) to capture your recipes.", COLOR.muted)
     widgets.listFooter:SetText("")
     drawPlaceholder("No recipes captured yet",
-      "Open your profession window in game once and SuppleStonks records every recipe your character has learned.")
+      "Open your profession window in game once and SuppleForever records every recipe your character has learned.")
     return
   end
 
