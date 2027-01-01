@@ -331,12 +331,7 @@ function methods:IsMouseOver()
 end
 
 function methods:EnumerateItems()
-	local list = self.Items or {}
-	local index = 0
-	return function()
-		index = index + 1
-		return list[index]
-	end
+	return self.Items or {}
 end
 
 function methods:GetScript(name)
@@ -937,6 +932,7 @@ function Fake.New(opts)
 	_G.SetOverrideBindingClick = function() end
 	_G.RegisterStateDriver = function() end
 	_G.GetCurrentKeyBoardFocus = function() end
+	_G.GetBindingText = function(key) return key or "" end
 	_G.GetCursorPosition = function()
 		return world.cursorX or 0, world.cursorY or 0
 	end

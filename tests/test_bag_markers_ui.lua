@@ -43,13 +43,9 @@ local function Hover(world, bag, slot)
 	button:_invoke("OnEnter", button)
 end
 
-local function AltClick(world, bag, slot)
-	local button = Button(world, bag, slot)
-	Hover(world, bag, slot)
+local function SpaceMark(world)
 	world.now = (world.now or 0) + 1
-	world.altDown = true
-	button:_invoke("OnMouseDown", button, "LeftButton")
-	world.altDown = false
+	_G.SuppleBagCycleButton:_invoke("OnClick", _G.SuppleBagCycleButton, "LeftButton")
 end
 
 local function MakeBags()
@@ -72,7 +68,7 @@ end
 
 T.suite("Bag markers UI")
 
-T.test("Alt+click cycles junk, auction and crafting with native icons", function()
+T.test("hover + SPACE cycles junk, auction and crafting with native icons", function()
 	local opts = MakeBags()
 	local world, ns = Setup(opts)
 	local button = Button(world, 0, 1)
@@ -80,7 +76,8 @@ T.test("Alt+click cycles junk, auction and crafting with native icons", function
 	local overlay = button.SuppleBagMarker
 	T.isTrue(overlay ~= nil, "overlay created on bag button")
 
-	AltClick(world, 0, 1)
+	Hover(world, 0, 1)
+	SpaceMark(world)
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], "junk")
 	T.isTrue(overlay.grey:IsShown(), "junk grey overlay")
 	T.isTrue(overlay.line:IsShown(), "junk diagonal strike")
@@ -88,17 +85,20 @@ T.test("Alt+click cycles junk, auction and crafting with native icons", function
 	T.equal(#world.buttonClicks, 0, "normal click handler was not used")
 	T.equal(#world.usedItems, 0, "item was not moved or used")
 
-	AltClick(world, 0, 1)
+	Hover(world, 0, 1)
+	SpaceMark(world)
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], "auction")
 	T.isFalse(overlay.grey:IsShown())
 	T.equal(overlay.icon:GetTexture(), "Interface\\Icons\\inv_misc_coin_01", "auction coin icon")
 	T.isTrue(overlay.icon:IsShown())
 
-	AltClick(world, 0, 1)
+	Hover(world, 0, 1)
+	SpaceMark(world)
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], "crafting")
 	T.equal(overlay.icon:GetTexture(), "Interface\\Icons\\Trade_BlackSmithing", "crafting anvil icon")
 
-	AltClick(world, 0, 1)
+	Hover(world, 0, 1)
+	SpaceMark(world)
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], nil, "cycles back to unmarked")
 	T.isFalse(overlay.icon:IsShown(), "marker cleared")
 
@@ -106,8 +106,8 @@ T.test("Alt+click cycles junk, auction and crafting with native icons", function
 	for _, entry in pairs(world.overrideBindings) do
 		binding = entry
 	end
-	T.isTrue(binding ~= nil, "ALT-BUTTON1 secure override binding installed")
-	T.equal(binding.key, "ALT-BUTTON1")
+	T.isTrue(binding ~= nil, "SPACE secure override binding installed")
+	T.equal(binding.key, "SPACE")
 	T.equal(binding.buttonName, "SuppleBagCycleButton")
 
 	button:_invoke("OnLeave", button)
@@ -161,7 +161,8 @@ T.test("settings toggle disables marking and selling", function()
 	local overlay = Button(world, 0, 1).SuppleBagMarker
 	T.isFalse(overlay:IsShown(), "overlay hidden")
 	byLabel["Bag item markers"].setValue(true)
-	AltClick(world, 0, 1)
+	Hover(world, 0, 1)
+	SpaceMark(world)
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], "junk", "re-enabled")
 end)
 
@@ -210,26 +211,19 @@ T.test("bag title handle uses explicit mouse drag and restores saved position", 
 	T.equal(next(_G.SuppleBagsDB.positions), nil, "reset clears saved positions")
 end)
 
-T.test("/jm key switches modifier and returns picked-up stacks after a click", function()
+T.test("/jm key switches the hover binding key", function()
 	local world, ns = Setup(MakeBags())
-	_G.SlashCmdList["SUPPLEBAGMARKERS"]("key ctrl")
-	T.equal(_G.SuppleBagsDB.key, "CTRL")
-	AltClick(world, 0, 1)
+	Hover(world, 0, 1)
+	_G.SlashCmdList["SUPPLEBAGMARKERS"]("key CTRL-G")
+	T.equal(_G.SuppleBagsDB.key, "CTRL-G")
 	local binding = nil
 	for _, entry in pairs(world.overrideBindings) do
 		binding = entry
 	end
-	T.equal(binding.key, "CTRL-BUTTON1", "modifier switch updates secure binding")
-
-	world.keepItemsOnUse = true
-	world.altDown = true
-	_G.SlashCmdList["SUPPLEBAGMARKERS"]("key alt")
-	local fallbackButton = Button(world, 0, 2)
-	fallbackButton:_invoke("OnMouseDown", fallbackButton, "LeftButton")
-	T.equal(_G.SuppleBagsDB.marks["Item-2"], "junk", "mouse-down marks stack")
-	fallbackButton:_invoke("OnClick", fallbackButton, "LeftButton")
-	T.isNil(world.cursorItem, "picked-up stack returned to its slot")
-	world.altDown = false
+	T.equal(binding.key, "CTRL-G", "modifier switch updates secure binding")
+	Hover(world, 0, 1)
+	SpaceMark(world)
+	T.equal(_G.SuppleBagsDB.marks["Item-1"], "junk", "cycling still works on the new key")
 end)
 
 T.test("backpack tag buttons arm direct click-to-tag without any keybind", function()

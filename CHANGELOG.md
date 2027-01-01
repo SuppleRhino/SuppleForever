@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.2
+- Fixed the bag-button enumeration that prevented bag markers from working in
+  Forever: `container:EnumerateItems()` returns a table of ItemButtons, not an
+  iterator function.
+- Switched the default marking key to hover + `SPACE` using JunkMarker's proven
+  secure override-binding pattern (`/jm key <KEY>` changes it), while keeping
+  the three backpack tag buttons for direct click-to-tag.
+
 ## 1.7.1
 - Added `/jm debug` to print the bag frames, item buttons, tags and item
   identities the add-on actually sees in-game, so mismatches can be diagnosed.

@@ -65,8 +65,8 @@ local function LoadDB()
 	if db.autoSell == nil then
 		db.autoSell = true
 	end
-	if db.key ~= "CTRL" and db.key ~= "ALT" then
-		db.key = "ALT"
+	if type(db.key) ~= "string" or db.key == "" then
+		db.key = "SPACE"
 	end
 end
 LoadDB()
@@ -101,8 +101,16 @@ UI.GetContainers = Containers
 local function EachButton(callback, shownOnly)
 	for _, container in ipairs(Containers()) do
 		if not shownOnly or container:IsShown() then
-			if type(container.EnumerateItems) == "function" then
-				for button in container:EnumerateItems() do
+			-- Forever's EnumerateItems() returns a table of ItemButtons
+			-- (JunkMarker uses `for _, button in container:EnumerateItems() do`).
+			local listed = type(container.EnumerateItems) == "function"
+				and SafeCall(container.EnumerateItems, container) or nil
+			if type(listed) == "table" then
+				for _, button in pairs(listed) do
+					callback(button)
+				end
+			elseif type(listed) == "function" then
+				for button in listed do
 					callback(button)
 				end
 			elseif type(container.Items) == "table" then
@@ -200,8 +208,8 @@ local function UpdateHoverBinding()
 	end
 	local _, _, _, guid = GetIdentity(hoveredButton)
 	if guid then
-		local key = db.key == "CTRL" and "CTRL-BUTTON1" or "ALT-BUTTON1"
-		pcall(SetOverrideBindingClick, bindingOwner, true, key, "SuppleBagCycleButton", "LeftButton")
+		pcall(SetOverrideBindingClick, bindingOwner, true, db.key,
+			"SuppleBagCycleButton", "LeftButton")
 	end
 end
 
@@ -608,13 +616,15 @@ SlashCmdList["SUPPLEBAGMARKERS"] = function(input)
 			print("|cffffd100SuppleForever|r: Usage: /jm autosell on|off")
 		end
 	elseif action == "key" then
-		local value = (input or ""):lower():match("key%s+(%a+)")
-		if value == "alt" or value == "ctrl" then
-			db.key = value:upper()
+		local key = (input or ""):upper():match("KEY%s+(%S+)")
+		if key and not key:find("%s") and key ~= "ESCAPE" and key ~= "UNKNOWN"
+			and (not GetBindingText or GetBindingText(key, "KEY_", true) ~= "") then
+			local previous = db.key
+			db.key = key
 			UpdateHoverBinding()
-			print("|cffffd100SuppleForever|r: Bag marker modifier: " .. db.key .. "+click.")
+			print("|cffffd100SuppleForever|r: Hover key: " .. key .. ".")
 		else
-			print("|cffffd100SuppleForever|r: Usage: /jm key alt|ctrl (default ALT).")
+			print("|cffffd100SuppleForever|r: Usage: /jm key SPACE (or CTRL-G, SHIFT-J, etc.)")
 		end
 	elseif action == "debug" then
 		print("|cffffd100SuppleForever|r: bag debug: NUM_CONTAINER_FRAMES=" .. tostring(NUM_CONTAINER_FRAMES)
@@ -651,8 +661,9 @@ SlashCmdList["SUPPLEBAGMARKERS"] = function(input)
 			print("|cffffd100SuppleForever|r: Open Options > AddOns > SuppleForever.")
 		end
 	else
-		print("|cffffd100SuppleForever|r: " .. db.key .. "+click a bag item: unmarked > Junk > Auction > Crafting > unmarked.")
-		print("|cffffd100SuppleForever|r: /jm key alt|ctrl, /jm autosell on|off, /jm settings (auto-sell is "
+		print("|cffffd100SuppleForever|r: Hover a bag item and press " .. db.key
+			.. ", or click a backpack tag button: unmarked > Junk > Auction > Crafting > unmarked.")
+		print("|cffffd100SuppleForever|r: /jm key SPACE, /jm autosell on|off, /jm settings (auto-sell is "
 			.. (db.autoSell and "on" or "off") .. ").")
 	end
 end
