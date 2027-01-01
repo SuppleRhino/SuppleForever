@@ -425,6 +425,9 @@ function methods:GetHeight()
 end
 
 function methods:SetWidth(width)
+	if type(width) ~= "number" then
+		error("Usage: Region:SetWidth(width)", 2)
+	end
 	self._width = width
 end
 

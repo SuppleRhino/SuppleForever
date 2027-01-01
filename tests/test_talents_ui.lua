@@ -580,6 +580,7 @@ T.test("falls back to the active config when the view loadout is unavailable", f
 	UI2.OpenPlanner()
 	T.isNil(UI2.GetState().model)
 	T.isTrue(UI2.GetWidgets().dataErrorText:IsShown(), "data unavailable notice shown")
+	T.isTrue(UI2.GetWidgets().dataErrorText:GetWidth() > 0, "notice has a valid width")
 	T.isFalse(UI2.AddRank(101))
 	T.contains(UI2.GetWidgets().statusText:GetText(), "Talent data is not available yet.")
 end)

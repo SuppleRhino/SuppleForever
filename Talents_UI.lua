@@ -714,7 +714,7 @@ local function buildFrame()
 	widgets.dataErrorText = CreateFont(body, "GameFontHighlight",
 		"Talent data is not available yet.\nOpen the Talents menu and try again.", COLOR.muted, true)
 	widgets.dataErrorText:SetPoint("CENTER", body, "CENTER", -((SIDEBAR_W + GAP) / 2), 0)
-	widgets.dataErrorText:SetWidth(TREES_W)
+	widgets.dataErrorText:SetWidth(TREE_W * 3 + 2 * GAP)
 	widgets.dataErrorText:SetJustifyH("CENTER")
 	widgets.dataErrorText:Hide()
 

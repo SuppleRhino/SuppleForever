@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3
+- Fixed a leftover nil width on the "Talent data not available" notice and made
+  the offline fake reject non-numeric `SetWidth` calls so it cannot regress.
+
 ## 1.2.2
 - Set the planner's full window to 1400x720 (capped to the viewport minus
   margins), with a fixed 10px gap between each tree and the Plan Order bar and
