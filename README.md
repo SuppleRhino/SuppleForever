@@ -39,6 +39,16 @@ recipes, quantities, craft progress and window layout live in the per-character
    SuppleForever tracker. Press **Send to chat** to post the buy list.
 5. You can also add any recipe straight from the Professions window: the
    **Add to Tracker** button sits beside **Track Recipe**.
+6. In the in-game Talents menu, press **Plan** (book icon, beside **Apply**)
+   or type `/sf plan` to open the talent planner. It reads your class's live
+   talent trees: left-click a talent to add its next rank in levelling order,
+   right-click to remove the last planned rank of that talent, and use **Undo**
+   or **Clear** to revise the plan. A plan holds at most 51 points. The next
+   talent to pick is outlined in gold with a **Next** label and highlighted in
+   the **Plan Order** list; ranks you already learned in game are dimmed so the
+   highlight advances as you level. Trees, icons, names, ranks, rows, columns,
+   tier requirements and prerequisites all come from the live client data, and
+   plans are saved per class and tree in `SuppleTalentDB`.
 
 The tracker lists each material with `Bag / Bank` owned and **Need** remaining,
 plus the number still missing in red or a green check when covered. Craft
@@ -49,7 +59,8 @@ the red `x` on the left of its icon, collapse or clear the list, lock, drag and
 resize the window. The close button hides it; `/sc` or `/sf list` shows it again.
 
 Slash commands: `/sf` opens or closes the main window, `/sf scan` starts an
-auction scan, `/sf list` and `/sc` toggle the tracker, `/sf help` lists commands.
+auction scan, `/sf plan` opens the talent planner, `/sf list` and `/sc` toggle
+the tracker, `/sf help` lists commands.
 `/ss` and `/supplestonks` remain aliases for the old `/ss` commands.
 
 ## How the numbers work
@@ -73,15 +84,18 @@ auction scan, `/sf list` and `/sc` toggle the tracker, `/sf help` lists commands
 
 No automatic crafting, bidding, posting or cancelling. Prices are account-wide
 in `SuppleStonksDB` along with window settings; learned recipes and plans are
-per character in the same table, and the tracker is per character in
-`SuppleCrafterDB`. Gold and inventory counts are read live when the window
-refreshes. Unofficial personal fan project; see `LICENSE` and `CHANGELOG.md`.
+per character in the same table, the tracker is per character in
+`SuppleCrafterDB`, and talent plans are account-wide in `SuppleTalentDB`. Gold
+and inventory counts are read live when the window refreshes. Unofficial
+personal fan project; see `LICENSE` and `CHANGELOG.md`.
 
 ## Development
 
-Pure logic lives in `Stonks_Engine.lua` and `Crafter_Core.lua`, with no WoW API
-calls. `Bridge.lua` connects the SuppleStonks detail pane to the SuppleCrafter
-tracker. Offline tests need Lua 5.1 (on `PATH` or in `%LUA51_DIR%`):
+Pure logic lives in `Stonks_Engine.lua`, `Crafter_Core.lua` and
+`Talents_Core.lua`, with no WoW API calls. `Bridge.lua` connects the
+SuppleStonks detail pane to the SuppleCrafter tracker and adds `/sf plan`, while
+`Talents_UI.lua` reads live `C_Traits` data and draws the planner. Offline tests
+need Lua 5.1 (on `PATH` or in `%LUA51_DIR%`):
 
 ```powershell
 powershell -File tools\check.ps1

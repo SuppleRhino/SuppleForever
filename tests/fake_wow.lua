@@ -40,6 +40,12 @@ local KNOWN_EVENTS = {
 	BAG_UPDATE_DELAYED = true,
 	PLAYERBANKSLOTS_CHANGED = true,
 	BANK_TABS_CHANGED = true,
+	TRAIT_CONFIG_UPDATED = true,
+	TRAIT_TREE_CHANGED = true,
+	PLAYER_TALENT_UPDATE = true,
+	ACTIVE_TALENT_GROUP_CHANGED = true,
+	PLAYER_SPECIALIZATION_CHANGED = true,
+	PLAYER_LEVEL_UP = true,
 }
 
 local FRAME_KINDS = {
@@ -122,6 +128,8 @@ local function NewWidget(world, kind, name, parent, template)
 		end
 		close:SetPoint("TOPRIGHT", widget, "TOPRIGHT", -4, -4)
 		widget.CloseButton = close
+	elseif template == "UIPanelButtonTemplate" then
+		widget.Text = NewWidget(world, "FontString", nil, widget)
 	elseif template == "UIPanelScrollFrameTemplate" then
 		local bar = NewWidget(world, "Slider", nil, widget)
 		bar._value = 0
@@ -201,6 +209,10 @@ end
 
 function methods:GetName()
 	return self._name
+end
+
+function methods:GetFontString()
+	return self.Text
 end
 
 function methods:GetParent()
@@ -458,6 +470,11 @@ function methods:SetTextColor(r, g, b, a)
 	self._textColor = { r, g, b, a or 1 }
 end
 
+function methods:GetTextColor()
+	local color = self._textColor
+	return { color[1], color[2], color[3], color[4] }
+end
+
 function methods:SetShadowColor(r, g, b, a)
 	self._shadowColor = { r, g, b, a or 1 }
 end
@@ -578,7 +595,7 @@ function methods:GetObjectType()
 	return self._kind
 end
 
-function methods:Click()
+function methods:Click(mouseButton)
 	if not self._enabled then
 		return
 	end
@@ -587,7 +604,7 @@ function methods:Click()
 	end
 	local world = self._world
 	WithPrintCapture(world, function()
-		self:_invoke("OnClick", self, "LeftButton", false)
+		self:_invoke("OnClick", self, mouseButton or "LeftButton", false)
 	end)
 end
 
@@ -793,7 +810,18 @@ function Fake.New(opts)
 	_G.SuppleCrafterFrame = nil
 	_G.SuppleCrafterAddButton = nil
 	_G.SuppleCrafterDB = nil
+	_G.SuppleTalentDB = nil
+	_G.SuppleTalentPlannerFrame = nil
+	_G.SuppleForeverTalentPlanButton = nil
 	_G.ProfessionsFrame = nil
+	_G.PlayerSpellsFrame = nil
+	_G.ClassTalentsFrameMixin = nil
+	_G.C_Traits = nil
+	_G.C_ClassTalents = nil
+	_G.C_Spell = nil
+	_G.PlayerUtil = nil
+	_G.Constants = nil
+	_G.UISpecialFrames = {}
 	_G.UIParent = world.UIParent
 	_G.CreateFrame = NewFrameFactory(world)
 	_G.SlashCmdList = {}
@@ -825,6 +853,15 @@ function Fake.New(opts)
 		UC_LOOT_CLOSE = 1556,
 	}
 	_G.GameTooltip = world.tooltip
+	_G.GameFontNormalLarge = "GameFontNormalLarge"
+	_G.UnitClass = function()
+		return "Warrior", "WARRIOR"
+	end
+	_G.GetMaxLevelForPlayerExpansion = function()
+		return world.opts.maxLevel or 60
+	end
+	_G.Constants = { TraitConsts = { VIEW_TRAIT_CONFIG_ID = -3 } }
+	world.talentCalls = {}
 
 	-- Real C_Item getters return nil for unknown items instead of erroring;
 	-- these throw options exist to stress the defensive pcall paths in
@@ -1099,6 +1136,241 @@ function Fake.FindFrame(world, predicate)
 		end
 	end
 	return nil
+end
+
+-- Installs a fake C_Traits / C_ClassTalents / C_Spell / PlayerUtil stack that
+-- serves the supplied trait fixture for both the view config and the active
+-- config. activeRanks holds the ranks learned in game (active config only).
+function Fake.InstallTalents(world, fixture)
+	fixture = fixture or {}
+	local calls = world.talentCalls
+	local viewConfigID = fixture.viewConfigID or -3
+	local activeConfigID = fixture.activeConfigID or 1
+	local treeID = fixture.treeID or 501
+	local nodes = fixture.nodes or {}
+	local entries = fixture.entries or {}
+	local definitions = fixture.definitions or {}
+	local conditions = fixture.conditions or {}
+	local spells = fixture.spells or {}
+	local activeRanks = fixture.activeRanks or {}
+	local descriptions = fixture.descriptions or {}
+	local groups = fixture.groups or {}
+	local groupCurrency = fixture.groupCurrency or {}
+
+	local function Copy(tbl)
+		local out = {}
+		for key, value in pairs(tbl) do
+			out[key] = value
+		end
+		return out
+	end
+
+	local nodeIDs = {}
+	for nodeID in pairs(nodes) do
+		nodeIDs[#nodeIDs + 1] = nodeID
+	end
+	table.sort(nodeIDs)
+
+	_G.UnitClass = function()
+		if fixture.noClass then
+			return nil
+		end
+		return fixture.className or "Warrior", fixture.classToken or "WARRIOR"
+	end
+	_G.GetMaxLevelForPlayerExpansion = function()
+		return fixture.maxLevel or 60
+	end
+	_G.Constants = { TraitConsts = { VIEW_TRAIT_CONFIG_ID = fixture.viewConfigID or -3 } }
+	_G.PlayerUtil = {
+		GetCurrentSpecID = function()
+			if fixture.specID == false then
+				return nil
+			end
+			return fixture.specID or 1491
+		end,
+	}
+
+	_G.C_Traits = {
+		GetConfigInfo = function(configID)
+			calls[#calls + 1] = { name = "GetConfigInfo", configID = configID }
+			if fixture.noConfigInfo then
+				return nil
+			end
+			return { ID = configID, treeIDs = { treeID } }
+		end,
+		GetGroupDisplayInfoByTreeID = function(id)
+			calls[#calls + 1] = { name = "GetGroupDisplayInfoByTreeID", treeID = id }
+			if id ~= treeID then
+				return nil
+			end
+			local out = {}
+			for index, group in ipairs(groups) do
+				out[index] = Copy(group)
+			end
+			return out
+		end,
+		GetGroupCurrencyInfo = function(configID, groupIDs)
+			calls[#calls + 1] = {
+				name = "GetGroupCurrencyInfo",
+				configID = configID,
+				groupIDs = groupIDs,
+			}
+			local wanted = {}
+			for _, id in ipairs(groupIDs or {}) do
+				wanted[id] = true
+			end
+			local out = {}
+			for _, info in ipairs(groupCurrency) do
+				if wanted[info.traitNodeGroupID] then
+					out[#out + 1] = info
+				end
+			end
+			return out
+		end,
+		GetTreeNodes = function(id)
+			calls[#calls + 1] = { name = "GetTreeNodes", treeID = id }
+			if id ~= treeID then
+				return nil
+			end
+			local out = {}
+			for index, nodeID in ipairs(nodeIDs) do
+				out[index] = nodeID
+			end
+			return out
+		end,
+		GetNodeInfo = function(configID, nodeID)
+			calls[#calls + 1] = { name = "GetNodeInfo", configID = configID, nodeID = nodeID }
+			local node = nodes[nodeID]
+			if not node then
+				return nil
+			end
+			local copy = Copy(node)
+			copy.ID = copy.ID or nodeID
+			if copy.isVisible == nil then
+				copy.isVisible = true
+			end
+			if copy.type == nil then
+				copy.type = 0
+			end
+			if configID == activeConfigID and configID ~= viewConfigID then
+				copy.activeRank = activeRanks[nodeID] or 0
+				copy.ranksPurchased = copy.activeRank
+			else
+				copy.activeRank = 0
+				copy.ranksPurchased = 0
+			end
+			return copy
+		end,
+		GetEntryInfo = function(configID, entryID)
+			local entry = entries[entryID]
+			return entry and Copy(entry) or nil
+		end,
+		GetDefinitionInfo = function(definitionID)
+			local definition = definitions[definitionID]
+			return definition and Copy(definition) or nil
+		end,
+		GetConditionInfo = function(configID, condID)
+			local cond = conditions[condID]
+			return cond and Copy(cond) or nil
+		end,
+		GetTraitDescription = function(entryID, rank)
+			local text = descriptions[entryID]
+			if type(text) == "table" then
+				text = text[rank]
+			end
+			return text or fixture.defaultDescription
+		end,
+	}
+
+	_G.C_Spell = {
+		GetSpellName = function(spellID)
+			world.spellNameCalls = (world.spellNameCalls or 0) + 1
+			local spell = spells[spellID]
+			return spell and spell.name or nil
+		end,
+		GetSpellTexture = function(spellID)
+			world.spellIconCalls = (world.spellIconCalls or 0) + 1
+			local spell = spells[spellID]
+			local icon = spell and spell.icon or nil
+			return icon, icon, icon
+		end,
+		GetSpellDescription = function(spellID)
+			local spell = spells[spellID]
+			return spell and spell.description or nil
+		end,
+	}
+
+	_G.C_ClassTalents = {
+		InitializeViewLoadout = function(specID, level)
+			calls[#calls + 1] = {
+				name = "InitializeViewLoadout",
+				specID = specID,
+				level = level,
+			}
+			if fixture.initializeError then
+				error("view loadout unavailable")
+			end
+		end,
+		GetTraitTreeForSpec = function(specID)
+			calls[#calls + 1] = { name = "GetTraitTreeForSpec", specID = specID }
+			if fixture.noViewTree then
+				return nil
+			end
+			return treeID
+		end,
+		GetActiveConfigID = function()
+			if fixture.activeConfigID == false then
+				return nil
+			end
+			return activeConfigID
+		end,
+	}
+
+	world.talents = {
+		viewConfigID = viewConfigID,
+		activeConfigID = activeConfigID,
+		treeID = treeID,
+		activeRanks = activeRanks,
+	}
+	return world.talents
+end
+
+-- Minimal Blizzard_PlayerSpells Talents frame with the Apply/Reset buttons the
+-- Plan button anchors to, plus the ClassTalentsFrameMixin OnShow hook point.
+function Fake.InstallPlayerSpells(world, opts)
+	opts = opts or {}
+	local frame = NewWidget(world, "Frame", "PlayerSpellsFrame", _G.UIParent)
+	frame:SetSize(1212, 701)
+	local talents = NewWidget(world, "Frame", nil, frame)
+	talents:SetSize(1212, 681)
+	talents:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -20)
+	if not opts.noApply then
+		talents.ApplyButton = NewWidget(world, "Button", nil, talents, "UIPanelButtonTemplate")
+		talents.ApplyButton:SetSize(80, 22)
+		talents.ApplyButton:SetPoint("BOTTOM", talents, "BOTTOM", -60, 24)
+		talents.ApplyButton:SetText("Apply")
+	end
+	if not opts.noReset then
+		talents.ResetButton = NewWidget(world, "Button", nil, talents, "UIPanelButtonTemplate")
+		talents.ResetButton:SetSize(80, 22)
+		talents.ResetButton:SetPoint("BOTTOM", talents, "BOTTOM", 40, 24)
+		talents.ResetButton:SetText("Reset")
+	end
+	talents.IsInspecting = function()
+		return world.inspecting == true
+	end
+	frame.TalentsFrame = talents
+	_G.PlayerSpellsFrame = frame
+	local mixin = {}
+	mixin.OnShow = function(self)
+		self._onShowCalls = (self._onShowCalls or 0) + 1
+	end
+	_G.ClassTalentsFrameMixin = mixin
+	talents:SetScript("OnShow", function(self)
+		mixin.OnShow(self)
+	end)
+	world.playerSpells = { frame = frame, talents = talents, mixin = mixin }
+	return world.playerSpells
 end
 
 return Fake
