@@ -11,7 +11,7 @@ local DEFAULTS = {
 	sparkles = true,
 	planner = true,
 	bagMarkers = true,
-	bagPositioning = true,
+	quickActions = true,
 }
 local categoryID = nil
 
@@ -69,9 +69,9 @@ local GROUPS = {
 		},
 	},
 	{
-		name = "Bag Positioning",
+		name = "Quick Actions",
 		settings = {
-			{ key = "bagPositioning", variable = "SUPPLEFOREVER_BAG_POSITIONING", label = "Remember bag positions" },
+			{ key = "quickActions", variable = "SUPPLEFOREVER_QUICK_ACTIONS", label = "Quick action buttons" },
 		},
 	},
 }
@@ -90,8 +90,8 @@ local function ApplyModule(key, value)
 	elseif key == "bagMarkers" and root.BagMarkers and root.BagMarkers.UI
 		and root.BagMarkers.UI.SetEnabled then
 		root.BagMarkers.UI.SetEnabled(value)
-	elseif key == "bagPositioning" and root.BagPositioning and root.BagPositioning.SetEnabled then
-		root.BagPositioning.SetEnabled(value)
+	elseif key == "quickActions" and root.QuickActions and root.QuickActions.SetEnabled then
+		root.QuickActions.SetEnabled(value)
 	end
 end
 

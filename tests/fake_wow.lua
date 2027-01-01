@@ -888,6 +888,7 @@ function Fake.New(opts)
 		iconLookups = 0,
 		secureHooks = {},
 		settingsUI = { categories = {}, subcategories = {}, layouts = {}, settings = {}, checkboxes = {}, registered = {} },
+		emotes = {},
 		openProfessionCalls = {},
 		openTradeSkillCalls = {},
 		unitInfo = {},
@@ -935,6 +936,12 @@ function Fake.New(opts)
 	_G.SetOverrideBindingClick = function() end
 	_G.RegisterStateDriver = function() end
 	_G.GetCurrentKeyBoardFocus = function() end
+	_G.ReloadUI = function()
+		world.reloaded = (world.reloaded or 0) + 1
+	end
+	_G.DoEmote = function(emote)
+		world.emotes[#world.emotes + 1] = emote
+	end
 	_G.Enum = { TooltipDataLineType = { QuestObjective = 8 } }
 	_G.Settings = {
 		VarType = { Boolean = 1 },
@@ -992,7 +999,11 @@ function Fake.New(opts)
 	_G.UISpecialFrames = {}
 	_G.UIParent = world.UIParent
 	_G.CreateFrame = NewFrameFactory(world)
-	_G.SlashCmdList = {}
+	_G.SlashCmdList = {
+		SIT = function() world.emotes[#world.emotes + 1] = "SIT" end,
+		SLEEP = function() world.emotes[#world.emotes + 1] = "SLEEP" end,
+		RELOADUI = function() world.reloaded = (world.reloaded or 0) + 1 end,
+	}
 	_G.StaticPopupDialogs = {}
 	_G.YES = "Yes"
 	_G.NO = "No"
@@ -1757,6 +1768,8 @@ function Fake.InstallBags(world, opts)
 			key = key, buttonName = buttonName, mouseButton = mouseButton,
 		}
 	end
+	_G.IsAltKeyDown = function() return world.altDown == true end
+	_G.ClearCursor = function() world.cursorItem = nil end
 	_G.IsControlKeyDown = function() return world.controlDown end
 	_G.InCombatLockdown = function() return world.inCombat end
 	_G.GetCursorInfo = function() return world.cursorItem and "item" or nil end
@@ -1803,7 +1816,8 @@ function Fake.InstallBags(world, opts)
 		end,
 		UseContainerItem = function(bag, slot)
 			world.usedItems[#world.usedItems + 1] = { bag = bag, slot = slot }
-			if world.bagItems[bag] then
+			world.cursorItem = world.keepItemsOnUse and true or nil
+			if world.bagItems[bag] and not world.keepItemsOnUse then
 				world.bagItems[bag][slot] = nil
 			end
 			Fake.FireEvent(world, "BAG_UPDATE_DELAYED")
@@ -1849,6 +1863,9 @@ function Fake.InstallBags(world, opts)
 			button.icon:SetSize(34, 34)
 			button.GetBagID = function() return bag end
 			button.GetID = function() return slot end
+			button:SetScript("OnClick", function(self, mouseButton)
+				_G.ContainerFrameItemButtonMixin.OnClick(self, mouseButton)
+			end)
 			frame.Items[slot] = button
 		end
 		container.ContainerFrames[#container.ContainerFrames + 1] = frame

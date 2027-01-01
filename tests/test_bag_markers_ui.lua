@@ -9,8 +9,8 @@ local FILES = {
 	"Stonks_Core.lua", "Stonks_Recipes.lua", "Stonks_Scanner.lua",
 	"Stonks_UI.lua", "Talents_Core.lua", "Talents_UI.lua",
 	"QuestSparkles_Core.lua", "QuestSparkles_UI.lua",
-	"BagMarkers_Core.lua", "BagMarkers_UI.lua", "BagPositioning.lua",
-	"Options.lua", "Bridge.lua",
+	"BagMarkers_Core.lua", "BagMarkers_UI.lua",
+	"QuickActions.lua", "Options.lua", "Bridge.lua",
 }
 
 local function Setup(opts)
@@ -43,7 +43,7 @@ local function Hover(world, bag, slot)
 	button:_invoke("OnEnter", button)
 end
 
-local function CtrlClick(world, bag, slot)
+local function AltClick(world, bag, slot)
 	Hover(world, bag, slot)
 	local owner = _G.SuppleBagCycleButton
 	T.isTrue(owner ~= nil, "secure cycle button exists")
@@ -70,7 +70,7 @@ end
 
 T.suite("Bag markers UI")
 
-T.test("Ctrl+click cycles junk, auction and crafting with native icons", function()
+T.test("Alt+click cycles junk, auction and crafting with native icons", function()
 	local opts = MakeBags()
 	local world, ns = Setup(opts)
 	local button = Button(world, 0, 1)
@@ -78,7 +78,7 @@ T.test("Ctrl+click cycles junk, auction and crafting with native icons", functio
 	local overlay = button.SuppleBagMarker
 	T.isTrue(overlay ~= nil, "overlay created on bag button")
 
-	CtrlClick(world, 0, 1)
+	AltClick(world, 0, 1)
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], "junk")
 	T.isTrue(overlay.grey:IsShown(), "junk grey overlay")
 	T.isTrue(overlay.line:IsShown(), "junk diagonal strike")
@@ -86,17 +86,17 @@ T.test("Ctrl+click cycles junk, auction and crafting with native icons", functio
 	T.equal(#world.buttonClicks, 0, "normal click handler was not used")
 	T.equal(#world.usedItems, 0, "item was not moved or used")
 
-	CtrlClick(world, 0, 1)
+	AltClick(world, 0, 1)
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], "auction")
 	T.isFalse(overlay.grey:IsShown())
 	T.equal(overlay.icon:GetTexture(), "Interface\\Icons\\inv_misc_coin_01", "auction coin icon")
 	T.isTrue(overlay.icon:IsShown())
 
-	CtrlClick(world, 0, 1)
+	AltClick(world, 0, 1)
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], "crafting")
 	T.equal(overlay.icon:GetTexture(), "Interface\\Icons\\Trade_BlackSmithing", "crafting anvil icon")
 
-	CtrlClick(world, 0, 1)
+	AltClick(world, 0, 1)
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], nil, "cycles back to unmarked")
 	T.isFalse(overlay.icon:IsShown(), "marker cleared")
 
@@ -104,8 +104,8 @@ T.test("Ctrl+click cycles junk, auction and crafting with native icons", functio
 	for _, entry in pairs(world.overrideBindings) do
 		binding = entry
 	end
-	T.isTrue(binding ~= nil, "CTRL-BUTTON1 secure override binding installed")
-	T.equal(binding.key, "CTRL-BUTTON1")
+	T.isTrue(binding ~= nil, "ALT-BUTTON1 secure override binding installed")
+	T.equal(binding.key, "ALT-BUTTON1")
 	T.equal(binding.buttonName, "SuppleBagCycleButton")
 
 	button:_invoke("OnLeave", button)
@@ -159,40 +159,27 @@ T.test("settings toggle disables marking and selling", function()
 	local overlay = Button(world, 0, 1).SuppleBagMarker
 	T.isFalse(overlay:IsShown(), "overlay hidden")
 	byLabel["Bag item markers"].setValue(true)
-	CtrlClick(world, 0, 1)
+	AltClick(world, 0, 1)
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], "junk", "re-enabled")
 end)
 
-T.test("bag drag handle saves, restores and resets positions", function()
-	local opts = MakeBags()
-	local world, ns = Setup(opts)
-	local frame = _G.ContainerFrame1
-	local handle = frame.SuppleBagHandle
-	T.isTrue(handle ~= nil, "drag handle created")
-	local controls = frame.SuppleBagControls
-	T.isTrue(controls ~= nil, "lock/reset controls created")
-	T.equal(controls.lock:GetText(), "Lock", "unlocked by default")
-	T.isTrue(handle:IsMouseEnabled(), "drag handle active when unlocked")
+T.test("/jm key switches modifier and OnClick fallback marks when override is bypassed", function()
+	local world, ns = Setup(MakeBags())
+	_G.SlashCmdList["SUPPLEBAGMARKERS"]("key ctrl")
+	T.equal(_G.SuppleBagsDB.key, "CTRL")
+	AltClick(world, 0, 1)
+	local binding = nil
+	for _, entry in pairs(world.overrideBindings) do
+		binding = entry
+	end
+	T.equal(binding.key, "CTRL-BUTTON1", "modifier switch updates secure binding")
 
-	handle:_invoke("OnDragStart", handle)
-	frame:SetPoint("BOTTOMRIGHT", _G.UIParent, "BOTTOMRIGHT", -40, 120)
-	handle:_invoke("OnDragStop", handle)
-	T.equal(_G.SuppleBagsDB.positions.ContainerFrame1.x, -40)
-	T.equal(_G.SuppleBagsDB.positions.ContainerFrame1.y, 120)
-
-	frame:ClearAllPoints()
-	Fake.FireEvent(world, "BAG_UPDATE_DELAYED")
-	local _, _, _, x, y = frame:GetPoint(1)
-	T.equal(x, -40, "position restored")
-	T.equal(y, 120)
-
-	controls.lock:Click()
-	T.equal(controls.lock:GetText(), "Free", "locked")
-	T.isFalse(handle:IsMouseEnabled(), "drag handle disabled when locked")
-	controls.lock:Click()
-	T.equal(controls.lock:GetText(), "Lock", "unlocked again")
-
-	controls.reset:Click()
-	T.equal(next(_G.SuppleBagsDB.positions), nil, "reset clears saved positions")
-	T.isTrue(world.anchorsUpdated > 0, "default anchors reapplied")
+	world.keepItemsOnUse = true
+	world.altDown = true
+	_G.SlashCmdList["SUPPLEBAGMARKERS"]("key alt")
+	local fallbackButton = Button(world, 0, 2)
+	fallbackButton:_invoke("OnClick", fallbackButton, "LeftButton")
+	T.equal(_G.SuppleBagsDB.marks["Item-2"], "junk", "OnClick fallback marks stack")
+	T.isNil(world.cursorItem, "picked-up stack returned to its slot")
+	world.altDown = false
 end)

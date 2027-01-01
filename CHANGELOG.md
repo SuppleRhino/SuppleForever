@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0
+- Added a movable **Quick Actions** bar with native red/yellow buttons for
+  **Reload UI** (`/reload`), **Sit** (`/sit`) and **Sleep** (`/sleep`); its
+  position saves per character and it has its own settings section.
+- Dropped bag window repositioning (unreliable across Forever bag layouts).
+- Switched bag item marking to **Alt+click** by default because Forever binds
+  `CTRL-BUTTON1` to DRESSUP; `/jm key alt|ctrl` switches the modifier, and an
+  `OnClick` fallback marks stacks even if Blizzard's handler sees the click first.
+
 ## 1.5.1
 - Fixed bag markers in Forever: replaced the Mainline `OnClick` mixin hook
   with hover tracking and a secure `CTRL-BUTTON1` override binding, and use

@@ -3,9 +3,9 @@
 -- native icons on those slots, and auto-sell only Junk at merchants while
 -- leaving favourites and protected items alone.
 --
--- Uses a hover-tracked secure CTRL-BUTTON1 override binding instead of
--- replacing Blizzard's item-button click handler, so normal bag clicks stay
--- intact and the binding clears itself on entering combat.
+-- Uses a hover-tracked secure ALT-BUTTON1 override binding (CTRL-BUTTON1 is
+-- Blizzard's DRESSUP modified click in Forever), with an OnClick fallback so
+-- marking still works if a modified click reaches the item button first.
 local _, root = ...
 local BagMarkers = root.BagMarkers or {}
 local Core = assert(BagMarkers.Core, "BagMarkers_Core.lua must load first")
@@ -24,6 +24,7 @@ local ticker = nil
 local sale = nil
 local bindingOwner, cycleButton, hoveredButton, refreshTicker
 local registeredButtons = setmetatable({}, { __mode = "k" })
+local CycleMark
 
 local function SafeCall(fn, ...)
 	if type(fn) ~= "function" then
@@ -46,6 +47,9 @@ local function LoadDB()
 	end
 	if db.autoSell == nil then
 		db.autoSell = true
+	end
+	if db.key ~= "CTRL" and db.key ~= "ALT" then
+		db.key = "ALT"
 	end
 end
 LoadDB()
@@ -171,7 +175,8 @@ local function UpdateHoverBinding()
 	end
 	local _, _, _, guid = GetIdentity(hoveredButton)
 	if guid then
-		SetOverrideBindingClick(bindingOwner, true, "CTRL-BUTTON1", "SuppleBagCycleButton", "LeftButton")
+		local key = db.key == "CTRL" and "CTRL-BUTTON1" or "ALT-BUTTON1"
+		SetOverrideBindingClick(bindingOwner, true, key, "SuppleBagCycleButton", "LeftButton")
 	end
 end
 
@@ -197,6 +202,26 @@ local function RegisterButton(button)
 		end
 		UpdateHoverBinding()
 	end)
+	-- Fallback if the modified click reaches Blizzard's item handler instead
+	-- of the secure override binding: return the picked-up stack to its slot.
+	button:HookScript("OnClick", function(owner, mouseButton)
+		if not enabled or mouseButton ~= "LeftButton"
+			or InCombatLockdown and InCombatLockdown() then
+			return
+		end
+		local modifier = db.key == "CTRL" and IsControlKeyDown and IsControlKeyDown()
+			or IsAltKeyDown and IsAltKeyDown()
+		if not modifier then
+			return
+		end
+		local _, _, _, guid = GetIdentity(owner)
+		if guid then
+			CycleMark(guid)
+			if GetCursorInfo and GetCursorInfo() then
+				ClearCursor()
+			end
+		end
+	end)
 end
 
 local function RefreshBags()
@@ -211,7 +236,7 @@ local function RefreshBags()
 end
 UI.RefreshBags = RefreshBags
 
-local function CycleMark(guid)
+CycleMark = function(guid)
 	local nextMark = Core.Cycle(db.marks[guid])
 	if nextMark then
 		db.marks[guid] = nextMark
@@ -422,6 +447,15 @@ SlashCmdList["SUPPLEBAGMARKERS"] = function(input)
 		else
 			print("|cffffd100SuppleForever|r: Usage: /jm autosell on|off")
 		end
+	elseif action == "key" then
+		local value = (input or ""):lower():match("key%s+(%a+)")
+		if value == "alt" or value == "ctrl" then
+			db.key = value:upper()
+			UpdateHoverBinding()
+			print("|cffffd100SuppleForever|r: Bag marker modifier: " .. db.key .. "+click.")
+		else
+			print("|cffffd100SuppleForever|r: Usage: /jm key alt|ctrl (default ALT).")
+		end
 	elseif action == "settings" or action == "options" then
 		if root.Options and root.Options.OpenSettings then
 			root.Options.OpenSettings()
@@ -429,8 +463,8 @@ SlashCmdList["SUPPLEBAGMARKERS"] = function(input)
 			print("|cffffd100SuppleForever|r: Open Options > AddOns > SuppleForever.")
 		end
 	else
-		print("|cffffd100SuppleForever|r: Ctrl+click a bag item: unmarked > Junk > Auction > Crafting > unmarked.")
-		print("|cffffd100SuppleForever|r: /jm autosell on|off, /jm settings (auto-sell is "
+		print("|cffffd100SuppleForever|r: " .. db.key .. "+click a bag item: unmarked > Junk > Auction > Crafting > unmarked.")
+		print("|cffffd100SuppleForever|r: /jm key alt|ctrl, /jm autosell on|off, /jm settings (auto-sell is "
 			.. (db.autoSell and "on" or "off") .. ").")
 	end
 end
