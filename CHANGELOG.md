@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1
+- Rebuilt the talent planner layout around the viewport: the outer window is
+  sized to the screen minus 32px margins on every side, and the sidebar, scroll
+  buttons and three padded tree grids are derived from that frame so no inner
+  section can spill past its parent. Restored roomier tree grids and verified
+  the bounds across four viewport sizes.
+
 ## 1.2.0
 - Added a **Craft** button to each recipe in the tracker. It opens the
   Professions window directly to that recipe using Blizzard's

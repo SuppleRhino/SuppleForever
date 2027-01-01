@@ -16,27 +16,43 @@ local min = math.min
 local FRAME_NAME = "SuppleTalentPlannerFrame"
 local PLAN_BUTTON_NAME = "SuppleForeverTalentPlanButton"
 local PLAN_BUTTON_ICON = "Interface\\Icons\\INV_Misc_Book_09"
-local FRAME_W, FRAME_H = 1260, 632
 local CONTENT_LEFT, CONTENT_RIGHT, CONTENT_TOP, CONTENT_BOTTOM = 16, -16, -34, 14
-local CONTENT_W = FRAME_W + CONTENT_RIGHT + CONTENT_LEFT
-local CONTENT_H = FRAME_H - math.abs(CONTENT_TOP) - CONTENT_BOTTOM
 local TOPBAR_H = 26
 local FOOTER_H = 20
-local BODY_H = CONTENT_H - TOPBAR_H - 8 - FOOTER_H - 6
-local TREE_GAP = 10
-local SIDEBAR_W = 280
-local SIDEBAR_GAP = 12
--- UIPanelScrollBarTemplate places an 18px up/down button 6px past the scroll
--- frame's right edge; keep both buttons clear of the sidebar's border.
-local SCROLL_RIGHT_PAD = -46
-local TREES_W = CONTENT_W - SIDEBAR_W - SIDEBAR_GAP
-local TREE_W = floor((TREES_W - 2 * TREE_GAP) / 3)
+local TREE_GAP = 8
+local SIDEBAR_GAP = 10
 local NODE_SIZE = 40
-local NODE_PITCH = 52
-local TREE_HEADER_H = 46
+local NODE_MAX_PITCH = 64
+local TREE_INNER_PAD = 16
+local TREE_HEADER_H = 48
 local ROW_H = 20
-local SCROLL_W = SIDEBAR_W - 8 + SCROLL_RIGHT_PAD - 4
 local MAX_ROWS = Core.MAX_POINTS
+-- Leave room inside the sidebar for the 16px native scrollbar plus its 18px
+-- up/down buttons, then leave a further gap before the sidebar's own border.
+local SCROLL_RIGHT_PAD = -38
+local SCROLL_BAR_X = -34
+local FRAME_MARGIN = 32
+
+local FRAME_W, FRAME_H, CONTENT_W, CONTENT_H, BODY_H
+local SIDEBAR_W, TREES_W, TREE_W, SCROLL_W
+
+-- Derives every inner section from the outer frame, which is itself sized to
+-- the viewport minus margins. Nothing is allowed to be hard-coded wider than
+-- its parent: sidebar + gaps + three padded tree panels = content width.
+local function ComputeLayout()
+	local parentW = type(UIParent) == "table" and UIParent:GetWidth() or 1280
+	local parentH = type(UIParent) == "table" and UIParent:GetHeight() or 800
+	FRAME_W = min(1200, max(920, floor(parentW - 2 * FRAME_MARGIN)))
+	FRAME_H = min(680, max(540, floor(parentH - 2 * FRAME_MARGIN)))
+	CONTENT_W = FRAME_W + CONTENT_RIGHT + CONTENT_LEFT
+	CONTENT_H = FRAME_H - math.abs(CONTENT_TOP) - CONTENT_BOTTOM
+	BODY_H = CONTENT_H - TOPBAR_H - 8 - FOOTER_H - 6
+	SIDEBAR_W = 216
+	TREES_W = CONTENT_W - SIDEBAR_W - SIDEBAR_GAP
+	TREE_W = floor((TREES_W - 2 * TREE_GAP) / 3)
+	SCROLL_W = SIDEBAR_W - 8 + SCROLL_RIGHT_PAD - 4
+end
+UI.ComputeLayout = ComputeLayout
 
 -- Native talent button art from Blizzard_SharedTalentUI/TalentButtonArt.xml.
 local ATLAS_SHADOW = "talents-node-square-shadow"
@@ -546,6 +562,7 @@ local function EnsureSidebarRow(index)
 end
 
 local function buildFrame()
+	ComputeLayout()
 	local ok, f = pcall(CreateFrame, "Frame", FRAME_NAME, UIParent, "BasicFrameTemplateWithInset")
 	if not ok or type(f) ~= "table" then
 		f = CreateFrame("Frame", FRAME_NAME, UIParent)
@@ -557,15 +574,6 @@ local function buildFrame()
 	}
 	f:SetSize(FRAME_W, FRAME_H)
 	f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-	-- Keep the whole window inside smaller viewports without breaking layout.
-	if type(UIParent) == "table" and type(UIParent.GetWidth) == "function" then
-		local availW = UIParent:GetWidth() - 48
-		local availH = UIParent:GetHeight() - 48
-		local scale = min(1, availW / FRAME_W, availH / FRAME_H)
-		if scale < 1 and type(f.SetScale) == "function" then
-			f:SetScale(max(0.5, scale))
-		end
-	end
 	f:SetToplevel(true)
 	f:EnableMouse(true)
 	f:SetMovable(true)
@@ -685,8 +693,8 @@ local function buildFrame()
 	-- cannot spill past the sidebar or window border at any UI scale.
 	if scrollFrame.ScrollBar then
 		scrollFrame.ScrollBar:ClearAllPoints()
-		scrollFrame.ScrollBar:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", -30, -44)
-		scrollFrame.ScrollBar:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", -30, 26)
+		scrollFrame.ScrollBar:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", SCROLL_BAR_X, -44)
+		scrollFrame.ScrollBar:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", SCROLL_BAR_X, 26)
 	end
 	local scrollChild = CreateFrame("Frame", nil, scrollFrame)
 	scrollChild:SetSize(SCROLL_W, 1)
@@ -773,18 +781,21 @@ EnsureTreePanels = function()
 			if node.column > maxCol then maxCol = node.column end
 			if node.row > maxRow then maxRow = node.row end
 		end
-		local colPitch = NODE_PITCH
+		-- Every grid stays inside this panel's own padding, never its border.
+		local usableW = TREE_W - 2 * TREE_INNER_PAD
+		local usableH = BODY_H - TREE_HEADER_H - TREE_INNER_PAD - 8
+		local colPitch = NODE_MAX_PITCH
 		if maxCol > 1 then
-			colPitch = min(NODE_PITCH, floor((TREE_W - 20 - NODE_SIZE) / (maxCol - 1)))
+			colPitch = min(NODE_MAX_PITCH, floor((usableW - NODE_SIZE) / (maxCol - 1)))
 		end
-		local rowPitch = NODE_PITCH
+		local rowPitch = NODE_MAX_PITCH - 4
 		if maxRow > 1 then
-			rowPitch = min(NODE_PITCH, floor((BODY_H - TREE_HEADER_H - 16 - NODE_SIZE) / (maxRow - 1)))
+			rowPitch = min(rowPitch, floor((usableH - NODE_SIZE) / (maxRow - 1)))
 		end
 		local gridW = NODE_SIZE + (maxCol - 1) * colPitch
 		local gridH = NODE_SIZE + (maxRow - 1) * rowPitch
-		local startX = max(8, floor((TREE_W - gridW) / 2))
-		local startY = TREE_HEADER_H + 8 + max(0, floor((BODY_H - TREE_HEADER_H - 8 - gridH) / 2))
+		local startX = TREE_INNER_PAD + max(0, floor((usableW - gridW) / 2))
+		local startY = TREE_HEADER_H + 8 + max(0, floor((usableH - gridH) / 2))
 
 		local buttons = {}
 		for _, node in ipairs(tree.nodeList) do
@@ -801,6 +812,10 @@ EnsureTreePanels = function()
 			nameText = nameText,
 			pointsText = pointsText,
 			buttons = buttons,
+			colPitch = colPitch,
+			rowPitch = rowPitch,
+			maxCol = maxCol,
+			maxRow = maxRow,
 		}
 	end
 end
@@ -1158,6 +1173,10 @@ end
 function UI.OpenPlanner()
 	if not widgets then
 		buildFrame()
+	else
+		-- Re-fit the window and all derived sections if the viewport changed.
+		ComputeLayout()
+		widgets.frame:SetSize(FRAME_W, FRAME_H)
 	end
 	widgets.frame:Show()
 	if type(widgets.frame.Raise) == "function" then
@@ -1191,6 +1210,22 @@ end
 
 function UI.GetState()
 	return state
+end
+
+function UI.GetLayout()
+	return {
+		frameW = FRAME_W,
+		frameH = FRAME_H,
+		contentW = CONTENT_W,
+		bodyH = BODY_H,
+		sidebarW = SIDEBAR_W,
+		treeW = TREE_W,
+		scrollW = SCROLL_W,
+		scrollRightPad = SCROLL_RIGHT_PAD,
+		scrollBarX = SCROLL_BAR_X,
+		innerPad = TREE_INNER_PAD,
+		nodeSize = NODE_SIZE,
+	}
 end
 
 --------------------------------------------------------------------------------

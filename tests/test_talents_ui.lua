@@ -255,19 +255,26 @@ T.test("reads live C_Traits view loadout for icons, names, ranks and positions",
 	UI.OpenPlanner()
 	local w = UI.GetWidgets()
 	T.equal(w.frame:GetName(), "SuppleTalentPlannerFrame")
-	T.equal(w.frame:GetWidth(), 1260, "window is wider than the talent frame")
-	T.equal(w.frame:GetHeight(), 632)
-	T.equal(w.frame:GetScale(), 1, "no scaling needed on a normal viewport")
+	local L = UI.GetLayout()
+	T.isTrue(L.frameW <= _G.UIParent:GetWidth() - 64, "frame fits viewport with margins")
+	T.isTrue(L.frameH <= _G.UIParent:GetHeight() - 64, "frame fits viewport height with margins")
+	T.equal(w.frame:GetWidth(), L.frameW)
+	T.equal(w.frame:GetHeight(), L.frameH)
+	T.equal(w.frame:GetScale(), 1, "no scaling shrink needed")
 	T.equal(w.frame.TitleText:GetText(), "Talent Planner")
 	T.isTrue(w.frame:IsMovable())
 	T.isTrue(ContainsLine(UISpecialFrames, "SuppleTalentPlannerFrame"), "Escape closes the planner")
 	local _, _, _, scrollX = w.sidebar.scrollFrame:GetPoint(2)
-	T.equal(scrollX, -46, "sidebar scroll frame stays inside the panel border")
-	T.equal(w.sidebar.scrollChild:GetWidth(), 222)
+	T.equal(scrollX, L.scrollRightPad, "scroll frame inset from sidebar right edge")
+	T.equal(w.sidebar.scrollChild:GetWidth(), L.scrollW)
 	local barPoint, barRelative, _, barX = w.sidebar.scrollFrame.ScrollBar:GetPoint(1)
 	T.equal(barPoint, "TOPLEFT")
 	T.equal(barRelative, w.sidebar.panel, "scrollbar is anchored to the sidebar itself")
-	T.equal(barX, -30, "scrollbar and its up/down buttons stay inside the sidebar border")
+	T.equal(barX, L.scrollBarX)
+	-- 16px slider plus 18px up/down buttons centred on it: 9px half-button.
+	T.isTrue(-L.scrollBarX >= 9 + 16, "scrollbar buttons clear the sidebar border")
+	T.isTrue(L.treeW * 3 + 16 <= L.contentW - L.sidebarW - 10,
+		"trees and sidebar fit inside content width")
 
 	local called = {}
 	for _, call in ipairs(world.talentCalls) do
@@ -303,8 +310,18 @@ T.test("reads live C_Traits view loadout for icons, names, ranks and positions",
 	local _, _, _, sx, sy = slam:GetPoint(1)
 	local shield = w.treePanels[3].buttons[301]
 	local _, _, _, shx, shy = shield:GetPoint(1)
-	T.equal(x2 - x1, 52, "tight native-style column pitch")
-	T.equal(y1 - y3, 52, "tight native-style row pitch")
+	T.equal(x2 - x1, w.treePanels[1].colPitch, "column pitch from panel layout")
+	T.equal(y1 - y3, w.treePanels[1].rowPitch, "row pitch from panel layout")
+	T.isTrue(w.treePanels[1].colPitch >= 56, "columns are not compressed")
+	T.isTrue(w.treePanels[1].rowPitch >= 56, "rows are not compressed")
+	T.isTrue(x1 >= L.innerPad and x1 + L.nodeSize <= L.treeW - L.innerPad,
+		"first column stays inside tree panel padding")
+	local lastColX = x1 + (w.treePanels[1].maxCol - 1) * w.treePanels[1].colPitch
+	T.isTrue(lastColX + L.nodeSize <= L.treeW - L.innerPad,
+		"last column stays inside tree panel padding")
+	local lastRowY = -y3 + (w.treePanels[1].maxRow - 1) * w.treePanels[1].rowPitch
+	T.isTrue(lastRowY + L.nodeSize <= L.bodyH - L.innerPad,
+		"last row stays inside tree panel padding")
 	T.isTrue(x2 > x1, "row 1 columns increase left to right")
 	T.isTrue(y1 > y3, "row 2 sits below row 1")
 	T.isTrue(sy < shy, "row 7 sits below row 1 in Protection")
@@ -324,15 +341,39 @@ T.test("reads live C_Traits view loadout for icons, names, ranks and positions",
 	T.isTrue(ContainsLine(tip, "Left-click: add next rank. Right-click: remove a rank."), "instructions")
 end)
 
-T.test("scales down on a small viewport so the frame stays inside the screen", function()
+T.test("inner sections stay inside their parents across viewport sizes", function()
 	local world, UI = Setup()
-	_G.UIParent._width = 1000
-	_G.UIParent._height = 640
-	UI.OpenPlanner()
-	local w = UI.GetWidgets()
-	T.isTrue(w.frame:GetScale() < 1, "small viewport scales the frame")
-	T.isTrue(w.frame:GetWidth() * w.frame:GetScale() <= 1000 - 48, "scaled width fits with margins")
-	T.isTrue(w.frame:GetHeight() * w.frame:GetScale() <= 640 - 48, "scaled height fits with margins")
+	local sizes = {
+		{ 1440, 900 },
+		{ 1280, 720 },
+		{ 1224, 632 },
+		{ 1024, 768 },
+	}
+	for _, size in ipairs(sizes) do
+		_G.UIParent._width, _G.UIParent._height = size[1], size[2]
+		UI.GetState().model = nil
+		UI.OpenPlanner()
+		local w = UI.GetWidgets()
+		local L = UI.GetLayout()
+		local label = size[1] .. "x" .. size[2]
+		T.isTrue(w.frame:GetWidth() <= size[1] - 64, label .. " frame fits with margins")
+		T.isTrue(w.frame:GetHeight() <= size[2] - 64, label .. " frame height fits with margins")
+		T.equal(w.frame:GetScale(), 1, label .. " no scale shrink")
+		T.isTrue(L.treeW * 3 + 16 + 10 + L.sidebarW <= L.contentW, label .. " sections fit content")
+		T.isTrue(-L.scrollBarX >= 25, label .. " scrollbar buttons clear sidebar border")
+		T.isTrue(w.treePanels[1].colPitch >= 44 and w.treePanels[1].rowPitch >= 44,
+			label .. " grid is not compressed")
+		local first = w.treePanels[1].buttons[101]
+		local _, _, _, fx = first:GetPoint(1)
+		T.isTrue(fx >= L.innerPad and fx + L.nodeSize <= L.treeW - L.innerPad,
+			label .. " tree grid fits panel padding")
+		local _, _, _, tree3X = w.treePanels[3].panel:GetPoint(1)
+		local sidebarLeft = L.contentW - L.sidebarW
+		T.isTrue(tree3X + L.treeW <= sidebarLeft - 10, label .. " tree panels end before sidebar")
+		local barPoint, barRelative, _, barX = w.sidebar.scrollFrame.ScrollBar:GetPoint(1)
+		T.equal(barRelative, w.sidebar.panel, label .. " scrollbar anchored inside sidebar")
+		T.equal(barX, L.scrollBarX, label .. " scrollbar inset")
+	end
 end)
 
 T.suite("Talents UI: ordered planning and controls")
