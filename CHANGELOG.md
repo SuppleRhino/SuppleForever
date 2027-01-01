@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.2
+- Set the planner's full window to 1400x720 (capped to the viewport minus
+  margins), with a fixed 10px gap between each tree and the Plan Order bar and
+  the same 16px outer margin around the window. Split the remaining width 27%
+  per talent tree and 19% for Plan Order, and used the tile spacing as the
+  horizontal padding inside each tree section.
+
 ## 1.2.1
 - Rebuilt the talent planner layout around the viewport: the outer window is
   sized to the screen minus 32px margins on every side, and the sidebar, scroll

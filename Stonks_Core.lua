@@ -10,7 +10,7 @@ local ADDON = "SuppleForever"
 local PREFIX = "|cffffd100SuppleForever|r"
 
 ns.name = ADDON
-ns.VERSION = "1.2.1"
+ns.VERSION = "1.2.2"
 ns.Engine = _G.SuppleStonksEngine
 ns.PROFESSIONS = { "Tailoring", "Leatherworking", "Blacksmithing", "Alchemy", "Engineering" }
 ns.PROFESSION_IDS = {

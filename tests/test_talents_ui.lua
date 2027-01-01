@@ -273,8 +273,14 @@ T.test("reads live C_Traits view loadout for icons, names, ranks and positions",
 	T.equal(barX, L.scrollBarX)
 	-- 16px slider plus 18px up/down buttons centred on it: 9px half-button.
 	T.isTrue(-L.scrollBarX >= 9 + 16, "scrollbar buttons clear the sidebar border")
-	T.isTrue(L.treeW * 3 + 16 <= L.contentW - L.sidebarW - 10,
-		"trees and sidebar fit inside content width")
+	T.equal(L.outerMargin, 16, "outer margin around the whole window")
+	T.equal(L.gap, 10, "fixed 10px gap between sections")
+	T.equal(L.remainingW, L.contentW - 3 * L.gap)
+	T.equal(L.treeW, math.floor(L.remainingW * 0.27), "each tree is 27% of remaining width")
+	T.isTrue(math.abs(L.sidebarW - math.floor(L.remainingW * 0.19)) <= 3,
+		"sidebar is 19% of remaining width")
+	T.equal(3 * L.treeW + L.sidebarW + 3 * L.gap, L.contentW,
+		"trees, gaps and sidebar fill the content width exactly")
 
 	local called = {}
 	for _, call in ipairs(world.talentCalls) do
@@ -312,15 +318,17 @@ T.test("reads live C_Traits view loadout for icons, names, ranks and positions",
 	local _, _, _, shx, shy = shield:GetPoint(1)
 	T.equal(x2 - x1, w.treePanels[1].colPitch, "column pitch from panel layout")
 	T.equal(y1 - y3, w.treePanels[1].rowPitch, "row pitch from panel layout")
-	T.isTrue(w.treePanels[1].colPitch >= 56, "columns are not compressed")
-	T.isTrue(w.treePanels[1].rowPitch >= 56, "rows are not compressed")
-	T.isTrue(x1 >= L.innerPad and x1 + L.nodeSize <= L.treeW - L.innerPad,
+	local tree1 = w.treePanels[1]
+	T.equal(tree1.padX, tree1.colPitch, "tree horizontal padding equals tile spacing")
+	T.equal(tree1.colPitch, math.min(L.tilePitch, math.floor((L.treeW - L.nodeSize) / (tree1.maxCol + 1))),
+		"tile spacing capped to fit padding inside tree")
+	T.isTrue(x1 >= tree1.padX and x1 + L.nodeSize <= L.treeW - tree1.padX,
 		"first column stays inside tree panel padding")
-	local lastColX = x1 + (w.treePanels[1].maxCol - 1) * w.treePanels[1].colPitch
-	T.isTrue(lastColX + L.nodeSize <= L.treeW - L.innerPad,
+	local lastColX = x1 + (tree1.maxCol - 1) * tree1.colPitch
+	T.isTrue(lastColX + L.nodeSize <= L.treeW - tree1.padX,
 		"last column stays inside tree panel padding")
-	local lastRowY = -y3 + (w.treePanels[1].maxRow - 1) * w.treePanels[1].rowPitch
-	T.isTrue(lastRowY + L.nodeSize <= L.bodyH - L.innerPad,
+	local lastRowY = -y3 + (tree1.maxRow - 1) * tree1.rowPitch
+	T.isTrue(lastRowY + L.nodeSize <= L.bodyH - 16,
 		"last row stays inside tree panel padding")
 	T.isTrue(x2 > x1, "row 1 columns increase left to right")
 	T.isTrue(y1 > y3, "row 2 sits below row 1")
@@ -359,17 +367,22 @@ T.test("inner sections stay inside their parents across viewport sizes", functio
 		T.isTrue(w.frame:GetWidth() <= size[1] - 64, label .. " frame fits with margins")
 		T.isTrue(w.frame:GetHeight() <= size[2] - 64, label .. " frame height fits with margins")
 		T.equal(w.frame:GetScale(), 1, label .. " no scale shrink")
-		T.isTrue(L.treeW * 3 + 16 + 10 + L.sidebarW <= L.contentW, label .. " sections fit content")
+		T.equal(L.treeW, math.floor(L.remainingW * 0.27), label .. " 27% tree share")
+		T.isTrue(math.abs(L.sidebarW - math.floor(L.remainingW * 0.19)) <= 3,
+			label .. " 19% sidebar share")
+		T.equal(3 * L.treeW + L.sidebarW + 3 * L.gap, L.contentW, label .. " sections fit content")
 		T.isTrue(-L.scrollBarX >= 25, label .. " scrollbar buttons clear sidebar border")
-		T.isTrue(w.treePanels[1].colPitch >= 44 and w.treePanels[1].rowPitch >= 44,
+		local tree1 = w.treePanels[1]
+		T.equal(tree1.padX, tree1.colPitch, label .. " padding equals tile spacing")
+		T.isTrue(tree1.colPitch >= 44 and tree1.rowPitch >= 44,
 			label .. " grid is not compressed")
-		local first = w.treePanels[1].buttons[101]
+		local first = tree1.buttons[101]
 		local _, _, _, fx = first:GetPoint(1)
-		T.isTrue(fx >= L.innerPad and fx + L.nodeSize <= L.treeW - L.innerPad,
+		T.isTrue(fx >= tree1.padX and fx + L.nodeSize <= L.treeW - tree1.padX,
 			label .. " tree grid fits panel padding")
 		local _, _, _, tree3X = w.treePanels[3].panel:GetPoint(1)
 		local sidebarLeft = L.contentW - L.sidebarW
-		T.isTrue(tree3X + L.treeW <= sidebarLeft - 10, label .. " tree panels end before sidebar")
+		T.isTrue(tree3X + L.treeW <= sidebarLeft - L.gap, label .. " tree panels end before sidebar")
 		local barPoint, barRelative, _, barX = w.sidebar.scrollFrame.ScrollBar:GetPoint(1)
 		T.equal(barRelative, w.sidebar.panel, label .. " scrollbar anchored inside sidebar")
 		T.equal(barX, L.scrollBarX, label .. " scrollbar inset")

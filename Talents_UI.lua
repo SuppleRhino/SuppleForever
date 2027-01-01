@@ -17,39 +17,41 @@ local FRAME_NAME = "SuppleTalentPlannerFrame"
 local PLAN_BUTTON_NAME = "SuppleForeverTalentPlanButton"
 local PLAN_BUTTON_ICON = "Interface\\Icons\\INV_Misc_Book_09"
 local CONTENT_LEFT, CONTENT_RIGHT, CONTENT_TOP, CONTENT_BOTTOM = 16, -16, -34, 14
+local OUTER_MARGIN = 16
+local GAP = 10
 local TOPBAR_H = 26
 local FOOTER_H = 20
-local TREE_GAP = 8
-local SIDEBAR_GAP = 10
 local NODE_SIZE = 40
-local NODE_MAX_PITCH = 64
-local TREE_INNER_PAD = 16
+local NODE_PITCH = 64
+local VERT_PAD = 16
 local TREE_HEADER_H = 48
 local ROW_H = 20
 local MAX_ROWS = Core.MAX_POINTS
+-- Target full window size; capped to the viewport minus screen margins.
+local TARGET_W, TARGET_H = 1400, 720
+local FRAME_MARGIN = 32
+local TREE_SHARE, SIDEBAR_SHARE = 0.27, 0.19
 -- Leave room inside the sidebar for the 16px native scrollbar plus its 18px
 -- up/down buttons, then leave a further gap before the sidebar's own border.
 local SCROLL_RIGHT_PAD = -38
 local SCROLL_BAR_X = -34
-local FRAME_MARGIN = 32
 
 local FRAME_W, FRAME_H, CONTENT_W, CONTENT_H, BODY_H
-local SIDEBAR_W, TREES_W, TREE_W, SCROLL_W
+local SIDEBAR_W, REMAINING_W, TREE_W, SCROLL_W
 
--- Derives every inner section from the outer frame, which is itself sized to
--- the viewport minus margins. Nothing is allowed to be hard-coded wider than
--- its parent: sidebar + gaps + three padded tree panels = content width.
+-- Fixed outer margin and 10px gaps; the remaining width is split 27% per tree
+-- and 19% for Plan Order. Every section is derived from the outer frame.
 local function ComputeLayout()
 	local parentW = type(UIParent) == "table" and UIParent:GetWidth() or 1280
 	local parentH = type(UIParent) == "table" and UIParent:GetHeight() or 800
-	FRAME_W = min(1200, max(920, floor(parentW - 2 * FRAME_MARGIN)))
-	FRAME_H = min(680, max(540, floor(parentH - 2 * FRAME_MARGIN)))
-	CONTENT_W = FRAME_W + CONTENT_RIGHT + CONTENT_LEFT
+	FRAME_W = min(TARGET_W, max(920, floor(parentW - 2 * FRAME_MARGIN)))
+	FRAME_H = min(TARGET_H, max(540, floor(parentH - 2 * FRAME_MARGIN)))
+	CONTENT_W = FRAME_W - 2 * OUTER_MARGIN
 	CONTENT_H = FRAME_H - math.abs(CONTENT_TOP) - CONTENT_BOTTOM
 	BODY_H = CONTENT_H - TOPBAR_H - 8 - FOOTER_H - 6
-	SIDEBAR_W = 216
-	TREES_W = CONTENT_W - SIDEBAR_W - SIDEBAR_GAP
-	TREE_W = floor((TREES_W - 2 * TREE_GAP) / 3)
+	REMAINING_W = CONTENT_W - 3 * GAP
+	TREE_W = floor(REMAINING_W * TREE_SHARE)
+	SIDEBAR_W = CONTENT_W - 3 * GAP - 3 * TREE_W
 	SCROLL_W = SIDEBAR_W - 8 + SCROLL_RIGHT_PAD - 4
 end
 UI.ComputeLayout = ComputeLayout
@@ -711,7 +713,7 @@ local function buildFrame()
 
 	widgets.dataErrorText = CreateFont(body, "GameFontHighlight",
 		"Talent data is not available yet.\nOpen the Talents menu and try again.", COLOR.muted, true)
-	widgets.dataErrorText:SetPoint("CENTER", body, "CENTER", -((SIDEBAR_W + SIDEBAR_GAP) / 2), 0)
+	widgets.dataErrorText:SetPoint("CENTER", body, "CENTER", -((SIDEBAR_W + GAP) / 2), 0)
 	widgets.dataErrorText:SetWidth(TREES_W)
 	widgets.dataErrorText:SetJustifyH("CENTER")
 	widgets.dataErrorText:Hide()
@@ -744,7 +746,7 @@ EnsureTreePanels = function()
 	for index, tree in ipairs(model.trees) do
 		local panel = CreatePanel(body, COLOR.panelDark, COLOR.bronzeDim)
 		panel:SetSize(TREE_W, BODY_H)
-		panel:SetPoint("TOPLEFT", body, "TOPLEFT", (index - 1) * (TREE_W + TREE_GAP), 0)
+		panel:SetPoint("TOPLEFT", body, "TOPLEFT", (index - 1) * (TREE_W + GAP), 0)
 
 		local iconBorder = panel:CreateTexture(nil, "BACKGROUND")
 		iconBorder:SetSize(46, 46)
@@ -781,21 +783,22 @@ EnsureTreePanels = function()
 			if node.column > maxCol then maxCol = node.column end
 			if node.row > maxRow then maxRow = node.row end
 		end
-		-- Every grid stays inside this panel's own padding, never its border.
-		local usableW = TREE_W - 2 * TREE_INNER_PAD
-		local usableH = BODY_H - TREE_HEADER_H - TREE_INNER_PAD - 8
-		local colPitch = NODE_MAX_PITCH
+		-- Tile spacing is also the horizontal padding inside the tree section:
+		-- (maxCol - 1) * pitch + NODE_SIZE + 2 * pitch <= TREE_W.
+		local colPitch = NODE_PITCH
 		if maxCol > 1 then
-			colPitch = min(NODE_MAX_PITCH, floor((usableW - NODE_SIZE) / (maxCol - 1)))
+			colPitch = min(NODE_PITCH, floor((TREE_W - NODE_SIZE) / (maxCol + 1)))
 		end
-		local rowPitch = NODE_MAX_PITCH - 4
+		local padX = colPitch
+		local usableH = BODY_H - TREE_HEADER_H - 2 * VERT_PAD
+		local rowPitch = colPitch
 		if maxRow > 1 then
 			rowPitch = min(rowPitch, floor((usableH - NODE_SIZE) / (maxRow - 1)))
 		end
 		local gridW = NODE_SIZE + (maxCol - 1) * colPitch
 		local gridH = NODE_SIZE + (maxRow - 1) * rowPitch
-		local startX = TREE_INNER_PAD + max(0, floor((usableW - gridW) / 2))
-		local startY = TREE_HEADER_H + 8 + max(0, floor((usableH - gridH) / 2))
+		local startX = padX + max(0, floor((TREE_W - 2 * padX - gridW) / 2))
+		local startY = TREE_HEADER_H + VERT_PAD + max(0, floor((usableH - gridH) / 2))
 
 		local buttons = {}
 		for _, node in ipairs(tree.nodeList) do
@@ -814,6 +817,7 @@ EnsureTreePanels = function()
 			buttons = buttons,
 			colPitch = colPitch,
 			rowPitch = rowPitch,
+			padX = padX,
 			maxCol = maxCol,
 			maxRow = maxRow,
 		}
@@ -1223,7 +1227,10 @@ function UI.GetLayout()
 		scrollW = SCROLL_W,
 		scrollRightPad = SCROLL_RIGHT_PAD,
 		scrollBarX = SCROLL_BAR_X,
-		innerPad = TREE_INNER_PAD,
+		outerMargin = OUTER_MARGIN,
+		gap = GAP,
+		remainingW = REMAINING_W,
+		tilePitch = NODE_PITCH,
 		nodeSize = NODE_SIZE,
 	}
 end
