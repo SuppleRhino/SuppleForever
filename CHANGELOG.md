@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.4
+- Changed the **Next** highlight to blue (blue-tinted native frame, blue glow
+  and blue label) in both the planner and the native Talents menu so it no
+  longer resembles Blizzard's yellow/gold border for already learned talents.
+
 ## 1.1.3
 - Widened the talent planner window to 1260x632 and pinned the Plan Order
   scrollbar 30px inside the sidebar so the scrollbar buttons sit well within

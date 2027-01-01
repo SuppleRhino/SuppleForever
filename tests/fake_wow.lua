@@ -571,6 +571,10 @@ function methods:SetDesaturated(desaturated)
 	self._desaturated = desaturated and true or false
 end
 
+function methods:SetBlendMode(mode)
+	self._blendMode = mode
+end
+
 function methods:AddMaskTexture(mask)
 	self._maskTextures = self._maskTextures or {}
 	self._maskTextures[#self._maskTextures + 1] = mask

@@ -366,6 +366,10 @@ T.test("left clicks build the plan in order, highlight the next pick and track l
 	T.equal(w.sidebar.rows[4].rankText:GetText(), "1/5")
 	T.equal(w.sidebar.rows[5].highlight:IsShown(), false, "later picks not highlighted")
 	T.isTrue(w.treePanels[1].buttons[102].nextLabel:IsShown(), "next talent labelled on the tree")
+	local nextButton = w.treePanels[1].buttons[102]
+	T.equal(nextButton.border._atlas, "talents-node-square-gray")
+	T.isTrue(nextButton.border._vertexColor[3] > nextButton.border._vertexColor[1], "planner next border is blue")
+	T.isTrue(nextButton.nextLabel:GetTextColor()[3] > nextButton.nextLabel:GetTextColor()[1], "planner Next label is blue")
 	T.isTrue(w.treePanels[1].buttons[101].plannedRank == 3)
 	T.equal(w.treePanels[1].buttons[101].rankText:GetText(), "3/3")
 
@@ -561,7 +565,11 @@ T.test("marks the next pick on Blizzard's talent buttons without opening the pla
 	T.isFalse(UI.IsOpen(), "adding to the plan does not open the planner")
 	T.isTrue(buttons[102].SuppleNextOverlay:IsShown(), "next pick highlighted on the native button")
 	T.equal(buttons[102].SuppleNextOverlay.label:GetText(), "Next")
-	T.equal(buttons[102].SuppleNextOverlay.border._atlas, "talents-node-square-yellow")
+	T.equal(buttons[102].SuppleNextOverlay.border._atlas, "talents-node-square-gray", "neutral border tinted blue instead of gold")
+	T.isTrue(buttons[102].SuppleNextOverlay.border._vertexColor[3] > buttons[102].SuppleNextOverlay.border._vertexColor[1], "blue border")
+	T.equal(buttons[102].SuppleNextOverlay.glow._atlas, "talents-node-square-greenglow", "blue glow layer")
+	T.equal(buttons[102].SuppleNextOverlay.glow._blendMode, "ADD")
+	T.isTrue(buttons[102].SuppleNextOverlay.label:GetTextColor()[3] > buttons[102].SuppleNextOverlay.label:GetTextColor()[1], "blue Next label")
 	T.isTrue(buttons[101].SuppleNextOverlay == nil or not buttons[101].SuppleNextOverlay:IsShown(),
 		"learned pick is not highlighted")
 

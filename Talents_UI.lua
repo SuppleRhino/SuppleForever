@@ -45,6 +45,7 @@ local ATLAS_GREEN = "talents-node-square-green"
 local ATLAS_YELLOW = "talents-node-square-yellow"
 local ATLAS_CIRCLE_BORDER = "talents-node-circle-yellow"
 local ATLAS_CIRCLE_MASK = "talents-node-circle-mask"
+local ATLAS_GLOW = "talents-node-square-greenglow"
 
 local DEFAULT_STATUS = "Left-click a talent to add its next rank. Right-click a talent to remove a rank. Max 51 points."
 
@@ -55,6 +56,7 @@ local COLOR = {
 	muted = { 0.659, 0.6, 0.498, 1 },
 	white = { 1, 1, 1, 1 },
 	green = { 0.22, 0.878, 0.298, 1 },
+	next = { 0.28, 0.62, 1, 1 },
 	softGreen = { 0.45, 0.85, 0.55, 1 },
 	red = { 1, 0.42, 0.36, 1 },
 	bronze = { 0.3, 0.235, 0.12, 1 },
@@ -307,13 +309,9 @@ local function SetAtlas(texture, atlas)
 	return false
 end
 
-local function SetBorder(button, atlas, gold)
+local function SetBorder(button, atlas, color)
 	SetAtlas(button.border, atlas)
-	if gold then
-		button.border:SetVertexColor(1, 0.82, 0.1, 1)
-	else
-		button.border:SetVertexColor(1, 1, 1, 1)
-	end
+	button.border:SetVertexColor(unpack(color or COLOR.white))
 end
 
 local function CreateFont(parent, template, text, color, wordWrap)
@@ -447,7 +445,7 @@ local function CreateNodeButton(parent, node)
 	border:SetPoint("CENTER", button, "CENTER")
 	SetAtlas(border, ATLAS_GRAY)
 
-	local nextLabel = CreateFont(button, "GameFontNormalSmall", "Next", COLOR.gold)
+	local nextLabel = CreateFont(button, "GameFontNormalSmall", "Next", COLOR.next)
 	nextLabel:SetPoint("TOP", button, "TOP", 0, -1)
 	nextLabel:SetShadowColor(0, 0, 0, 1)
 	nextLabel:SetShadowOffset(0, -1)
@@ -926,14 +924,15 @@ local function UpdateNodes(total, nodeCounts, nextPick)
 				button.canAdd = canAdd
 				button.rankText:SetText(planned > 0 and (planned .. "/" .. tostring(node.maxRank)) or "")
 				if isNext then
-					SetBorder(button, ATLAS_YELLOW, true)
+					SetBorder(button, ATLAS_GRAY, COLOR.next)
 					button.icon:SetAlpha(1)
 					pcall(button.icon.SetDesaturated, button.icon, false)
 					button.disabledOverlay:Hide()
-					button.rankText:SetTextColor(unpack(COLOR.gold))
+					button.rankText:SetTextColor(unpack(COLOR.next))
+					button.nextLabel:SetTextColor(unpack(COLOR.next))
 					button.nextLabel:Show()
 				elseif planned > 0 then
-					SetBorder(button, ATLAS_GREEN, false)
+					SetBorder(button, ATLAS_GREEN, COLOR.white)
 					button.icon:SetAlpha(1)
 					pcall(button.icon.SetDesaturated, button.icon, false)
 					button.disabledOverlay:Hide()
@@ -944,14 +943,14 @@ local function UpdateNodes(total, nodeCounts, nextPick)
 					end
 					button.nextLabel:Hide()
 				elseif canAdd then
-					SetBorder(button, ATLAS_GRAY, false)
+					SetBorder(button, ATLAS_GRAY, COLOR.white)
 					button.icon:SetAlpha(1)
 					pcall(button.icon.SetDesaturated, button.icon, false)
 					button.disabledOverlay:Hide()
 					button.rankText:SetTextColor(unpack(COLOR.rankMuted))
 					button.nextLabel:Hide()
 				else
-					SetBorder(button, ATLAS_GRAY, false)
+					SetBorder(button, ATLAS_GRAY, COLOR.white)
 					button.icon:SetAlpha(0.7)
 					pcall(button.icon.SetDesaturated, button.icon, true)
 					button.disabledOverlay:Show()
@@ -1226,18 +1225,30 @@ local function EnsureNativeOverlay(button)
 	marker:SetPoint("CENTER", button, "CENTER")
 	marker:EnableMouse(false)
 
+	-- Blue stands out from Blizzard's yellow/gold "already learned" border.
+	-- Use the neutral gray frame tinted blue rather than tinting the gold atlas.
+	local glow = marker:CreateTexture(nil, "OVERLAY")
+	glow:SetSize(56, 56)
+	glow:SetPoint("CENTER", marker, "CENTER")
+	SetAtlas(glow, ATLAS_GLOW)
+	glow:SetVertexColor(0.2, 0.5, 1, 0.7)
+	if type(glow.SetBlendMode) == "function" then
+		glow:SetBlendMode("ADD")
+	end
+
 	local border = marker:CreateTexture(nil, "OVERLAY")
 	border:SetSize(46, 46)
 	border:SetPoint("CENTER", marker, "CENTER")
-	SetAtlas(border, ATLAS_YELLOW)
-	border:SetVertexColor(1, 0.82, 0.1, 1)
+	SetAtlas(border, ATLAS_GRAY)
+	border:SetVertexColor(unpack(COLOR.next))
 
-	local label = CreateFont(marker, "GameFontNormalSmall", "Next", COLOR.gold)
+	local label = CreateFont(marker, "GameFontNormalSmall", "Next", COLOR.next)
 	label:SetPoint("TOP", marker, "TOP", 0, -1)
 	label:SetShadowColor(0, 0, 0, 1)
 	label:SetShadowOffset(0, -1)
 	marker.label = label
 	marker.border = border
+	marker.glow = glow
 	marker:Hide()
 	overlay = { frame = marker, border = border, label = label }
 	nativeOverlays[button] = overlay
