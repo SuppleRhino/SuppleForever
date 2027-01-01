@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.0
+- Added **Bag markers** under a new settings section: Ctrl+click a bag item to
+  cycle unmarked > Junk (silver strike and grey overlay) > Auction (native gold
+  coin icon) > Crafting (native anvil icon) > unmarked. Junk stacks auto-sell
+  when you visit a merchant, while locked/favourite, quest, refundable and
+  unsellable items are skipped. Keeps `/jm` and `/junkmarker` with
+  `/jm autosell on|off` and `/jm settings`.
+- Added **Bag Positioning** under its own settings section: remembers Blizzard
+  bag window positions per character with **Lock** and **Reset** controls on
+  the main bag; no resizing or layout overrides.
+
 ## 1.4.2
 - Flattened the AddOns settings: the three sections and their tick boxes now
   appear directly on the main SuppleForever page with no expandable

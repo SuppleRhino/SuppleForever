@@ -1,7 +1,7 @@
 # SuppleForever
 
 A World of Warcraft: Forever add-on (Interface `16001`) that combines SuppleStonks
-and SuppleCrafter into one window and one tracker. Version 1.4.2.
+and SuppleCrafter into one window and one tracker. Version 1.5.0.
 
 Price your learned recipes at the auction house, see the profit after the 5%
 listing fee and the biggest batch your gold covers, and send a buy list to chat.
@@ -12,7 +12,7 @@ you have finished.
 
 ## Install
 
-Unzip `SuppleForever-1.4.2.zip` into your Forever client's `Interface\AddOns`
+Unzip `SuppleForever-1.5.0.zip` into your Forever client's `Interface\AddOns`
 folder so you get `AddOns\SuppleForever\SuppleForever.toc`, then `/reload` and
 tick **SuppleForever** at character select.
 
@@ -57,6 +57,11 @@ recipes, quantities, craft progress and window layout live in the per-character
    interact-key or self-cast settings. The client does not expose loot tables,
    so drop sources are recognised only when the game itself marks the unit as
    quest-related or shows a quest objective on its tooltip.
+8. **Ctrl+click** a bag item to cycle **unmarked > Junk > Auction > Crafting >
+   unmarked** (silver strike, gold coin and anvil markers). Junk is auto-sold
+   when you open a merchant; favourites and protected items are never sold.
+   Use `/jm autosell on|off` or `/jm settings`. Bag window positions are saved
+   per character with **Lock** and **Reset** buttons on the main bag.
 
 The tracker lists each material with `Bag / Bank` owned and **Need** remaining,
 plus the number still missing in red or a green check when covered. Craft
@@ -72,7 +77,8 @@ auction scan, `/sf plan` opens the talent planner, `/sf list` and `/sc` toggle
 the tracker, `/sf help` lists commands. To turn features off individually, use
 **Esc > Options > AddOns > SuppleForever**: Auction + Crafting tracker (Auction
 scanner, Crafting tracker), Highlights (Quest enemy sparkles), Talent Tree
-(Talent planner).
+(Talent planner), Bag markers (Bag item markers), Bag Positioning (Remember bag
+positions).
 `/ss` and `/supplestonks` remain aliases for the old `/ss` commands.
 
 ## How the numbers work
@@ -104,12 +110,13 @@ personal fan project; see `LICENSE` and `CHANGELOG.md`.
 ## Development
 
 Pure logic lives in `Stonks_Engine.lua`, `Crafter_Core.lua`,
-`Talents_Core.lua` and `QuestSparkles_Core.lua`, with no WoW API calls.
-`Bridge.lua` connects the SuppleStonks detail pane to the SuppleCrafter tracker
-and adds `/sf plan`, while `Talents_UI.lua` reads live `C_Traits` data and draws
-the planner and `QuestSparkles_UI.lua` draws nameplate sparkles for quest
-enemies. Offline tests
-need Lua 5.1 (on `PATH` or in `%LUA51_DIR%`):
+`Talents_Core.lua`, `QuestSparkles_Core.lua` and `BagMarkers_Core.lua`, with no
+WoW API calls. `Bridge.lua` connects the SuppleStonks detail pane to the
+SuppleCrafter tracker and adds `/sf plan`, while `Talents_UI.lua` reads live
+`C_Traits` data and draws the planner, `QuestSparkles_UI.lua` draws nameplate
+sparkles for quest enemies, and `BagMarkers_UI.lua` and `BagPositioning.lua`
+handle bag markers and saved bag positions. Offline tests need Lua 5.1 (on
+`PATH` or in `%LUA51_DIR%`):
 
 ```powershell
 powershell -File tools\check.ps1
@@ -125,14 +132,14 @@ with a top-level `SuppleForever` folder and writes its SHA-256.
 Bump `SuppleForever.toc`, `README.md`, `Stonks_Core.lua` (`ns.VERSION`) and
 `CHANGELOG.md` together, commit, then build a matching zip for every iteration:
 
-- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.4.2` -> `1.4.3`).
-- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.4.2` -> `1.5.0`).
+- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.5.0` -> `1.5.1`).
+- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.5.0` -> `1.6.0`).
 - Full redo or overhaul: `(N+1).0.0` (major bump, minor and patch reset,
-  e.g. `1.4.2` -> `2.0.0`).
+  e.g. `1.5.0` -> `2.0.0`).
 
 ### New features and settings
 
 Before implementing a new feature, ask whether it should get its own settings
 group/toggle or be bundled into an existing one. Current settings groups under
 **Game Settings > AddOns > SuppleForever**: Auction + Crafting tracker,
-Highlights, Talent Tree.
+Highlights, Talent Tree, Bag markers, Bag Positioning.

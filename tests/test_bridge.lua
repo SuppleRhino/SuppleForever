@@ -8,7 +8,9 @@ local FILES = {
 	"Stonks_Engine.lua", "Crafter_Core.lua", "Crafter_UI.lua",
 	"Stonks_Core.lua", "Stonks_Recipes.lua", "Stonks_Scanner.lua",
 	"Stonks_UI.lua", "Talents_Core.lua", "Talents_UI.lua",
-	"QuestSparkles_Core.lua", "QuestSparkles_UI.lua", "Options.lua", "Bridge.lua",
+	"QuestSparkles_Core.lua", "QuestSparkles_UI.lua",
+	"BagMarkers_Core.lua", "BagMarkers_UI.lua", "BagPositioning.lua",
+	"Options.lua", "Bridge.lua",
 }
 
 local function Setup(opts)

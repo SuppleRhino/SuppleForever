@@ -88,8 +88,10 @@ T.test("puts the three sections and checkboxes directly on the SuppleForever pag
 		"Auction + Crafting tracker",
 		"Highlights",
 		"Talent Tree",
+		"Bag markers",
+		"Bag Positioning",
 	})
-	T.equal(#ui.checkboxes, 4)
+	T.equal(#ui.checkboxes, 6)
 	local labels = {}
 	for _, entry in ipairs(ui.checkboxes) do
 		T.isTrue(entry.category == ui.registered[1], "checkbox on the main category")
@@ -97,11 +99,14 @@ T.test("puts the three sections and checkboxes directly on the SuppleForever pag
 	end
 	T.deepEqual(labels, {
 		"Auction scanner", "Crafting tracker", "Quest enemy sparkles", "Talent planner",
+		"Bag item markers", "Remember bag positions",
 	})
 	T.isTrue(ns.Options.IsEnabled("auction"))
 	T.isTrue(ns.Options.IsEnabled("tracker"))
 	T.isTrue(ns.Options.IsEnabled("sparkles"))
 	T.isTrue(ns.Options.IsEnabled("planner"))
+	T.isTrue(ns.Options.IsEnabled("bagMarkers"))
+	T.isTrue(ns.Options.IsEnabled("bagPositioning"))
 end)
 
 T.test("checkbox callbacks disable and re-enable their feature", function()

@@ -10,7 +10,10 @@ local DEFAULTS = {
 	tracker = true,
 	sparkles = true,
 	planner = true,
+	bagMarkers = true,
+	bagPositioning = true,
 }
+local categoryID = nil
 
 local db
 
@@ -59,6 +62,18 @@ local GROUPS = {
 			{ key = "planner", variable = "SUPPLEFOREVER_PLANNER", label = "Talent planner" },
 		},
 	},
+	{
+		name = "Bag markers",
+		settings = {
+			{ key = "bagMarkers", variable = "SUPPLEFOREVER_BAG_MARKERS", label = "Bag item markers" },
+		},
+	},
+	{
+		name = "Bag Positioning",
+		settings = {
+			{ key = "bagPositioning", variable = "SUPPLEFOREVER_BAG_POSITIONING", label = "Remember bag positions" },
+		},
+	},
 }
 Options.GROUPS = GROUPS
 
@@ -72,6 +87,11 @@ local function ApplyModule(key, value)
 		root.QuestSparkles.UI.SetEnabled(value)
 	elseif key == "planner" and root.Talents and root.Talents.UI and root.Talents.UI.SetEnabled then
 		root.Talents.UI.SetEnabled(value)
+	elseif key == "bagMarkers" and root.BagMarkers and root.BagMarkers.UI
+		and root.BagMarkers.UI.SetEnabled then
+		root.BagMarkers.UI.SetEnabled(value)
+	elseif key == "bagPositioning" and root.BagPositioning and root.BagPositioning.SetEnabled then
+		root.BagPositioning.SetEnabled(value)
 	end
 end
 
@@ -133,8 +153,21 @@ function Options.Register()
 		end
 	end
 	Settings.RegisterAddOnCategory(category)
+	categoryID = category.ID or category
 	Options.ApplyAll()
 	return true
+end
+
+function Options.GetCategoryID()
+	return categoryID
+end
+
+function Options.OpenSettings()
+	if categoryID and type(Settings) == "table" and type(Settings.OpenToCategory) == "function" then
+		pcall(Settings.OpenToCategory, categoryID)
+		return true
+	end
+	return false
 end
 
 Options.Register()

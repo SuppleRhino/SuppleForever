@@ -38,6 +38,10 @@ local KNOWN_EVENTS = {
 	ITEM_COUNT_CHANGED = true,
 	ITEM_DATA_LOAD_RESULT = true,
 	BAG_UPDATE_DELAYED = true,
+	BAG_UPDATE = true,
+	MERCHANT_SHOW = true,
+	MERCHANT_CLOSED = true,
+	PLAYER_REGEN_ENABLED = true,
 	PLAYERBANKSLOTS_CHANGED = true,
 	BANK_TABS_CHANGED = true,
 	TRAIT_CONFIG_UPDATED = true,
@@ -472,6 +476,22 @@ function methods:CreateMaskTexture(name)
 	return NewWidget(self._world, "MaskTexture", name, self)
 end
 
+function methods:CreateLine(name, layer, sublayer)
+	return NewWidget(self._world, "Line", name, self)
+end
+
+function methods:SetThickness(thickness)
+	self._thickness = thickness
+end
+
+function methods:SetStartPoint(point, relativeTo, x, y)
+	self._startPoint = { point, relativeTo, x, y }
+end
+
+function methods:SetEndPoint(point, relativeTo, x, y)
+	self._endPoint = { point, relativeTo, x, y }
+end
+
 function methods:CreateFontString(name, layer, template)
 	local fontString = NewWidget(self._world, "FontString", name, self, template)
 	fontString._font = template or "GameFontNormal"
@@ -871,6 +891,7 @@ function Fake.New(opts)
 	_G.SuppleCrafterDB = nil
 	_G.SuppleTalentDB = nil
 	_G.SuppleForeverSettings = nil
+	_G.SuppleBagsDB = nil
 	_G.SuppleTalentPlannerFrame = nil
 	_G.SuppleForeverTalentPlanButton = nil
 	_G.ProfessionsFrame = nil
@@ -884,6 +905,13 @@ function Fake.New(opts)
 	_G.C_QuestLog = nil
 	_G.C_TooltipInfo = nil
 	_G.C_NamePlate = nil
+	_G.C_Container = nil
+	_G.ItemLocation = nil
+	_G.ContainerFrameContainer = nil
+	world.ContainerFrameContainer = nil
+	_G.ContainerFrameItemButtonMixin = nil
+	_G.ContainerFrameCombinedBags = nil
+	_G.MerchantFrame = nil
 	_G.Enum = { TooltipDataLineType = { QuestObjective = 8 } }
 	_G.Settings = {
 		VarType = { Boolean = 1 },
@@ -926,7 +954,11 @@ function Fake.New(opts)
 			}
 		end,
 		RegisterAddOnCategory = function(category)
+			category.ID = #world.settingsUI.registered + 1
 			world.settingsUI.registered[#world.settingsUI.registered + 1] = category
+		end,
+		OpenToCategory = function(id)
+			world.settingsUI.openedCategory = id
 		end,
 	}
 	_G.CreateSettingsListSectionHeaderInitializer = function(name)
@@ -1052,6 +1084,21 @@ function Fake.New(opts)
 			world.timers[#world.timers + 1] = entry
 			return entry
 		end,
+		NewTicker = function(seconds, callback)
+			local entry = { seconds = seconds, cancelled = false }
+			function entry:Cancel()
+				self.cancelled = true
+			end
+			entry.callback = function()
+				if entry.cancelled then return end
+				callback()
+				if not entry.cancelled then
+					world.timers[#world.timers + 1] = entry
+				end
+			end
+			world.timers[#world.timers + 1] = entry
+			return entry
+		end,
 	}
 
 	_G.Professions = {
@@ -1147,6 +1194,22 @@ function Fake.New(opts)
 	end
 
 	_G.hooksecurefunc = function(target, name, hook)
+		if type(target) == "string" then
+			local hookFn = hook or name
+			local original = _G[target]
+			if type(original) ~= "function" then
+				error("hooksecurefunc: " .. tostring(target) .. " is not a function")
+			end
+			world.secureHooks[#world.secureHooks + 1] = target
+			_G[target] = function(...)
+				local a, b, c, d = original(...)
+				if type(hookFn) == "function" then
+					hookFn(...)
+				end
+				return a, b, c, d
+			end
+			return
+		end
 		local original = target[name]
 		if type(original) ~= "function" then
 			error("hooksecurefunc: " .. tostring(name) .. " is not a function")
@@ -1641,6 +1704,141 @@ end
 function Fake.RemoveNamePlate(world, unit)
 	world.namePlates[unit] = nil
 	Fake.FireEvent(world, "NAME_PLATE_UNIT_REMOVED", unit)
+end
+
+-- Installs fake bags, container buttons, a merchant frame and the global
+-- helpers used by BagMarkers_UI and BagPositioning.
+-- opts.bagItems = { [bag] = { [slot] = { itemID, name, hyperlink, price, ... } } }
+-- opts.bagSlots = { [bag] = slotCount }
+function Fake.InstallBags(world, opts)
+	opts = opts or {}
+	world.bagItems = opts.bagItems or {}
+	world.bagSlots = opts.bagSlots or { [0] = 4 }
+	world.bagGUIDs = opts.bagGUIDs or {}
+	world.purchaseInfo = opts.purchaseInfo or {}
+	world.questInfo = opts.questInfo or {}
+	world.usedItems = {}
+	world.buttonClicks = {}
+	world.controlDown = false
+	world.inCombat = false
+	world.inRepair = false
+	world.cursorItem = nil
+	world.anchorsUpdated = 0
+
+	_G.IsControlKeyDown = function() return world.controlDown end
+	_G.InCombatLockdown = function() return world.inCombat end
+	_G.GetCursorInfo = function() return world.cursorItem and "item" or nil end
+	_G.InRepairMode = function() return world.inRepair end
+	_G.UpdateContainerFrameAnchors = function()
+		world.anchorsUpdated = world.anchorsUpdated + 1
+	end
+
+	_G.ItemLocation = {
+		CreateFromBagAndSlot = function(bag, slot)
+			local key = bag .. ":" .. slot
+			return { bag = bag, slot = slot, guid = world.bagGUIDs[key] }
+		end,
+	}
+	_G.C_Container = {
+		GetContainerNumSlots = function(bag)
+			return world.bagSlots[bag] or 0
+		end,
+		GetContainerItemInfo = function(bag, slot)
+			local item = world.bagItems[bag] and world.bagItems[bag][slot]
+			if not item then return nil end
+			return {
+				itemID = item.itemID,
+				itemName = item.name or ("Item " .. tostring(item.itemID)),
+				hyperlink = item.hyperlink or ("|Hitem:" .. item.itemID .. "|h"),
+				iconFileID = item.icon or 134400,
+				stackCount = item.stackCount or 1,
+				isLocked = item.isLocked == true,
+				hasLoot = item.hasLoot == true,
+				hasNoValue = item.hasNoValue == true,
+				quality = item.quality,
+			}
+		end,
+		GetContainerItemPurchaseInfo = function(bag, slot)
+			local item = world.bagItems[bag] and world.bagItems[bag][slot]
+			return world.purchaseInfo[bag .. ":" .. slot]
+				or (item and item.refundSeconds and { refundSeconds = item.refundSeconds } or nil)
+		end,
+		GetContainerItemQuestInfo = function(bag, slot)
+			local item = world.bagItems[bag] and world.bagItems[bag][slot]
+			return world.questInfo[bag .. ":" .. slot]
+				or (item and (item.isQuestItem or item.questID)
+					and { isQuestItem = item.isQuestItem, questID = item.questID } or nil)
+		end,
+		UseContainerItem = function(bag, slot)
+			world.usedItems[#world.usedItems + 1] = { bag = bag, slot = slot }
+			if world.bagItems[bag] then
+				world.bagItems[bag][slot] = nil
+			end
+			Fake.FireEvent(world, "BAG_UPDATE_DELAYED")
+		end,
+	}
+	_G.C_Item.GetItemGUID = function(location)
+		return location and location.guid
+	end
+	local originalGetItemInfo = _G.C_Item.GetItemInfo
+	_G.C_Item.GetItemInfo = function(reference)
+		if type(reference) == "number" then
+			for bag, slots in pairs(world.bagItems) do
+				for slot, item in pairs(slots) do
+					if item.itemID == reference then
+						return item.name or ("Item " .. reference), item.hyperlink,
+							item.quality or 0, 1, 1, "Misc", "", 1, "", 134400, item.price or 1
+					end
+				end
+			end
+		end
+		if type(reference) == "string" then
+			local id = reference:match("Hitem:(%d+)")
+			if id then
+				return _G.C_Item.GetItemInfo(tonumber(id))
+			end
+		end
+		return originalGetItemInfo(reference)
+	end
+
+	local container = NewWidget(world, "Frame", "ContainerFrameContainer", _G.UIParent)
+	world.ContainerFrameContainer = container
+	container.ContainerFrames = {}
+	for bag = 0, 6 do
+		local frame = NewWidget(world, "Frame", "ContainerFrame" .. (bag + 1), container)
+		frame:SetSize(256, 256)
+		frame:SetPoint("BOTTOMRIGHT", _G.UIParent, "BOTTOMRIGHT", -20, 80 + bag * 24)
+		frame.Items = {}
+		for slot = 1, (world.bagSlots[bag] or 0) do
+			local button = NewWidget(world, "ItemButton", nil, frame)
+			button:SetSize(37, 37)
+			button.icon = button:CreateTexture(nil, "ARTWORK")
+			button.icon:SetSize(34, 34)
+			button.GetBagID = function() return bag end
+			button.GetID = function() return slot end
+			frame.Items[slot] = button
+		end
+		container.ContainerFrames[#container.ContainerFrames + 1] = frame
+	end
+	local combined = NewWidget(world, "Frame", "ContainerFrameCombinedBags", _G.UIParent)
+	combined:SetSize(400, 300)
+	combined.Items = {}
+
+	_G.ContainerFrameItemButtonMixin = {
+		OnClick = function(self, mouseButton)
+			world.buttonClicks[#world.buttonClicks + 1] = {
+				bag = self:GetBagID(), slot = self:GetID(), button = mouseButton,
+			}
+			if mouseButton == "LeftButton" then
+				_G.C_Container.UseContainerItem(self:GetBagID(), self:GetID())
+			end
+		end,
+	}
+	_G.MerchantFrame = NewWidget(world, "Frame", "MerchantFrame", _G.UIParent)
+	_G.MerchantFrame.selectedTab = 1
+	_G.MerchantFrame:Hide()
+
+	return container
 end
 
 return Fake
