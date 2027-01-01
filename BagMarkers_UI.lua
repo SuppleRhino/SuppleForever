@@ -31,7 +31,7 @@ local bindingOwner, cycleButton, hoveredButton, refreshTicker
 local loginSeen = false
 local registeredButtons = setmetatable({}, { __mode = "k" })
 local lastCycle = {}
-local CycleMark, RefreshBags
+local CycleMark, RefreshBags, GetKeyForSlot
 
 local function ModifierHeld()
 	if not enabled or InCombatLockdown and InCombatLockdown() then
@@ -141,7 +141,7 @@ local function EachButton(callback, shownOnly)
 	end
 end
 
-local function GetKeyForSlot(bag, slot)
+GetKeyForSlot = function(bag, slot)
 	local info = type(C_Container) == "table" and C_Container.GetContainerItemInfo
 		and SafeCall(C_Container.GetContainerItemInfo, bag, slot) or nil
 	if type(info) ~= "table" or not info.itemID then
