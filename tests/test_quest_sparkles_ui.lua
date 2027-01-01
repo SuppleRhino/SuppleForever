@@ -63,9 +63,12 @@ T.test("lights up hostile quest-related nameplates with native sparkles", functi
 
 	local sparkle = UI.GetSparkles().grunt
 	T.equal(sparkle:GetParent(), gruntPlate)
-	T.equal(#sparkle.glints, 7)
-	T.equal(GlintTexture(sparkle), "Interface\\Cooldown\\star4", "native Blizzard texture")
+	T.equal(#sparkle.glints, 3, "subtle three-glint cluster")
+	T.equal(GlintTexture(sparkle), "Interface\\COMMON\\StreamSpark", "native Blizzard spark texture")
+	T.equal(sparkle.glow._atlas, "questlog-quest-glow-yellow", "native quest glow")
 	T.equal(sparkle.glints[1]:_getBlendMode(), "ADD")
+	T.deepEqual({ sparkle.glints[1]._vertexColor[1], sparkle.glints[1]._vertexColor[2],
+		sparkle.glints[1]._vertexColor[3] }, { 1, 0.82, 0 }, "Blizzard's quest gold")
 	T.isTrue(sparkle:IsShown())
 	T.isTrue(UI.GetSparkles().boar:GetParent() == boarPlate)
 	T.isFalse(scoutPlate == gruntPlate)

@@ -9,13 +9,17 @@ local UI = {}
 QuestSparkles.UI = UI
 
 local POOL_SIZE = 24
-local GLINT_COUNT = 7
-local GLINT_TEXTURE = "Interface\\Cooldown\\star4"
-local GOLD = { 1, 0.88, 0.52 }
+local GLINT_COUNT = 3
+-- Blizzard's own classic gold spark (SecureUIPanelTemplates.xml) and quest
+-- highlight glow, rather than an orbiting ring of generic cooldown stars.
+local GLINT_TEXTURE = "Interface\\COMMON\\StreamSpark"
+local GLOW_ATLAS = "questlog-quest-glow-yellow"
+local GOLD = { 1, 0.82, 0 }
 local SCAN_INTERVAL = 0.15
-local PLATE_OFFSET_Y = -40
-local SPREAD = 24
-local GLINT_SIZE = 24
+local PLATE_OFFSET_Y = -36
+local GLOW_SIZE = 48
+local GLINT_SIZE = 18
+local GLINT_STARTS = { { -9, 6 }, { 9, 7 }, { 0, -7 } }
 
 local source = {
 	GetNumQuestLogEntries = function() return C_QuestLog.GetNumQuestLogEntries() end,
@@ -76,20 +80,32 @@ local state = {
 
 local function CreateSparkleFrame()
 	local frame = CreateFrame("Frame", nil, UIParent)
-	frame:SetSize(GLINT_SIZE, GLINT_SIZE)
+	frame:SetSize(GLOW_SIZE, GLOW_SIZE)
 	frame:EnableMouse(false)
 	frame:Hide()
+
+	local glow = frame:CreateTexture(nil, "ARTWORK")
+	glow:SetSize(GLOW_SIZE, GLOW_SIZE)
+	glow:SetPoint("CENTER", frame, "CENTER", 0, 0)
+	local ok = pcall(glow.SetAtlas, glow, GLOW_ATLAS, true)
+	if not ok then
+		glow:SetTexture(GLINT_TEXTURE)
+	end
+	glow:SetBlendMode("ADD")
+	glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.3)
+	frame.glow = glow
+
 	frame.glints = {}
 	for i = 1, GLINT_COUNT do
 		local texture = frame:CreateTexture(nil, "OVERLAY")
-		texture:SetSize(14, 14)
+		texture:SetSize(GLINT_SIZE, GLINT_SIZE)
 		texture:SetTexture(GLINT_TEXTURE)
 		texture:SetBlendMode("ADD")
 		texture:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
-		texture:SetPoint("CENTER", frame, "CENTER", 0, 0)
+		texture:SetPoint("CENTER", frame, "CENTER", GLINT_STARTS[i][1], GLINT_STARTS[i][2])
 		frame.glints[i] = texture
 	end
-	frame.phase = (state.created % 7) * 0.9
+	frame.phase = (state.created % 7) * 0.7
 	state.created = state.created + 1
 	return frame
 end
@@ -225,13 +241,13 @@ UI.Scan = ScanVisible
 
 local function Animate(frame, now)
 	local phase = frame.phase
+	frame.glow:SetAlpha(0.22 + 0.14 * math.sin(now * 2.1 + phase))
 	for i, texture in ipairs(frame.glints) do
-		local angle = phase + i * (math.pi * 2 / GLINT_COUNT)
-		local radius = SPREAD * (0.65 + 0.3 * math.sin(now * 2.4 + i))
-		local x = math.cos(angle) * radius
-		local y = math.sin(angle) * radius
+		local base = GLINT_STARTS[i]
+		local x = base[1] + 2.0 * math.sin(now * 1.7 + i + phase)
+		local y = base[2] + 2.5 * math.cos(now * 1.4 + i * 1.3 + phase)
 		texture:SetPoint("CENTER", frame, "CENTER", x, y)
-		texture:SetAlpha(0.35 + 0.55 * math.abs(math.sin(now * 3.1 + i * 0.8)))
+		texture:SetAlpha(0.4 + 0.45 * math.abs(math.sin(now * 2.3 + i * 1.6 + phase)))
 	end
 end
 

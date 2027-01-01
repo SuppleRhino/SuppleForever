@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+- Replaced the seven orbiting cooldown stars with Blizzard's own gold
+  `Interface\COMMON\StreamSpark` spark (three small glints) and the native
+  `questlog-quest-glow-yellow` halo for a subtler, standard-WoW look.
+
 ## 1.3.0
 - Added nameplate sparkles for hostile enemies tied to an active quest: kill
   targets, mobs the client links to a quest item via
