@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: SuppleForever
+## Notes: Prices crafting recipes at the auction house and tracks the materials and completion of the recipes you choose to make. Type /sf to open.
+## Author: SuppleRhino
+## Version: 1.0.0
+## SavedVariables: SuppleStonksDB
+## SavedVariablesPerCharacter: SuppleCrafterDB
+
+Stonks_Engine.lua
+Crafter_Core.lua
+Crafter_UI.lua
+Stonks_Core.lua
+Stonks_Recipes.lua
+Stonks_Scanner.lua
+Stonks_UI.lua
+Bridge.lua

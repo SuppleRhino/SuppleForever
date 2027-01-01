@@ -1,0 +1,1097 @@
+-- Minimal fake WoW client for exercising UI.lua under plain Lua 5.1.
+-- Only the APIs that UI.lua calls are modelled, and each one follows the
+-- behaviour confirmed in docs/api-findings.md. Anything missing is meant to
+-- fail loudly so the tests surface real client mismatches instead of hiding them.
+
+local Fake = {}
+
+-- Art geometry from the 1.60.1 UI source mirror. Tests use these to assert
+-- visible gaps and baked glyphs instead of copying offsets from UI.lua.
+Fake.TEMPLATE_ART = {
+	InputBoxLeftSpill = 5,   -- InputBoxVisualTemplate: Left 8x20 at LEFT x=-5
+	InputBoxRightSpill = 0,  -- InputBoxVisualTemplate: Right 8x20 at RIGHT x=0
+}
+Fake.BakedGlyph = {
+	UIPanelHideButtonNoScripts = "-", -- RedButton-MiniCondense
+	UIPanelCloseButtonNoScripts = "x", -- RedButton-Exit
+	UIPanelButtonTemplate = nil,       -- plain red button, text only
+}
+
+local methods = {}
+local WidgetMT = { __index = methods }
+
+local KNOWN_EVENTS = {
+	ADDON_LOADED = true,
+	PLAYER_LOGIN = true,
+	PLAYER_ENTERING_WORLD = true,
+	TRADE_SKILL_SHOW = true,
+	TRADE_SKILL_CLOSE = true,
+	TRADE_SKILL_LIST_UPDATE = true,
+	TRADE_SKILL_NAME_UPDATE = true,
+	ITEM_COUNT_CHANGED = true,
+	ITEM_DATA_LOAD_RESULT = true,
+	BAG_UPDATE_DELAYED = true,
+	PLAYERBANKSLOTS_CHANGED = true,
+	BANK_TABS_CHANGED = true,
+}
+
+local FRAME_KINDS = {
+	Frame = true,
+	Button = true,
+	CheckButton = true,
+	EditBox = true,
+	ScrollFrame = true,
+	Slider = true,
+}
+
+--------------------------------------------------------------------------------
+-- Print capture (UI.lua prints on login and on failed adds)
+--------------------------------------------------------------------------------
+
+local function WithPrintCapture(world, fn)
+	local saved = _G.print
+	_G.print = function(...)
+		local parts = {}
+		for index = 1, select("#", ...) do
+			parts[#parts + 1] = tostring((select(index, ...)))
+		end
+		world.prints[#world.prints + 1] = table.concat(parts, " ")
+	end
+	local ok, err = pcall(fn)
+	_G.print = saved
+	if not ok then
+		error(err, 0)
+	end
+end
+
+Fake.WithPrintCapture = WithPrintCapture
+
+local function NewWidget(world, kind, name, parent, template)
+	local widget = setmetatable({
+		_world = world,
+		_kind = kind,
+		_name = name,
+		_parent = parent,
+		_template = template,
+		_shown = true,
+		_enabled = true,
+		_mouseEnabled = true,
+		_alpha = 1,
+		_points = {},
+		_pointsById = {},
+		_scripts = {},
+		_hooks = {},
+		_events = {},
+		_text = "",
+		_checked = false,
+		_focus = false,
+		_texture = nil,
+		_atlas = nil,
+		_colorTexture = nil,
+		_vertexColor = { 1, 1, 1, 1 },
+		_textColor = { 1, 1, 1, 1 },
+		_width = nil,
+		_height = nil,
+		_children = {},
+	}, WidgetMT)
+
+	if name then
+		widget._name = name
+		_G[name] = widget
+	end
+	if FRAME_KINDS[kind] then
+		world.frames[#world.frames + 1] = widget
+	end
+	if parent and parent._children then
+		parent._children[#parent._children + 1] = widget
+	end
+
+	if template == "BasicFrameTemplateWithInset" then
+		widget.TitleText = NewWidget(world, "FontString", nil, widget)
+		widget.InsetBg = NewWidget(world, "Texture", nil, widget)
+		local close = NewWidget(world, "Button", nil, widget, "UIPanelCloseButtonNoScripts")
+		close._scripts.OnClick = function(self)
+			self._parent:Hide()
+		end
+		close:SetPoint("TOPRIGHT", widget, "TOPRIGHT", -4, -4)
+		widget.CloseButton = close
+	elseif template == "UIPanelScrollFrameTemplate" then
+		local bar = NewWidget(world, "Slider", nil, widget)
+		bar._value = 0
+		bar._min = 0
+		bar._max = 0
+		widget.ScrollBar = bar
+		widget._scrollChild = nil
+	elseif template == "CheckboxWithLabelTemplate" then
+		widget.Text = NewWidget(world, "FontString", nil, widget)
+		-- Template size, CheckButtonTemplates.xml.
+		widget:SetSize(30, 29)
+	elseif template == "PanelResizeButtonTemplate" then
+		-- Mirrors PanelResizeButtonMixin (SharedUIPanelTemplates.lua).
+		widget._scripts.OnMouseDown = function(self)
+			if not self:IsEnabled() then
+				return
+			end
+			self.isActive = true
+			local target = self.target
+			if not target then
+				return
+			end
+			target:StartSizing("BOTTOMRIGHT", true)
+		end
+		widget._scripts.OnMouseUp = function(self)
+			self.isActive = false
+			local target = self.target
+			if not target then
+				return
+			end
+			target:StopMovingOrSizing()
+			if self.resizeStoppedCallback ~= nil then
+				self.resizeStoppedCallback(target)
+			end
+		end
+		widget.Init = function(self, target, minWidth, minHeight, maxWidth, maxHeight)
+			self.target = target
+			self.minWidth = minWidth
+			self.minHeight = minHeight
+			self.maxWidth = maxWidth
+			self.maxHeight = maxHeight
+			local originalTargetOnSizeChanged = target:GetScript("OnSizeChanged") or function() end
+			target:SetScript("OnSizeChanged", function(targetFrame, width, height)
+				originalTargetOnSizeChanged(targetFrame, width, height)
+				if not self.isActive then
+					return
+				end
+				local newWidth = width
+				if width < self.minWidth then
+					newWidth = self.minWidth
+					targetFrame:SetWidth(newWidth)
+				elseif self.maxWidth and width > self.maxWidth then
+					newWidth = self.maxWidth
+					targetFrame:SetWidth(newWidth)
+				end
+				local newHeight = height
+				if height < self.minHeight then
+					newHeight = self.minHeight
+					targetFrame:SetHeight(newHeight)
+				elseif self.maxHeight and height > self.maxHeight then
+					newHeight = self.maxHeight
+					targetFrame:SetHeight(newHeight)
+				end
+				if self.resizeCallback then
+					self.resizeCallback(self, newWidth, newHeight, self.isActive)
+				end
+			end)
+		end
+	end
+
+	return widget
+end
+
+--------------------------------------------------------------------------------
+-- Widget methods
+--------------------------------------------------------------------------------
+
+function methods:GetName()
+	return self._name
+end
+
+function methods:GetParent()
+	return self._parent
+end
+
+function methods:Show()
+	if self._shown then
+		return
+	end
+	self._shown = true
+	self:_invoke("OnShow", self)
+end
+
+function methods:Hide()
+	if not self._shown then
+		return
+	end
+	self._shown = false
+	self:_invoke("OnHide", self)
+end
+
+function methods:SetShown(shown)
+	if shown then
+		self:Show()
+	else
+		self:Hide()
+	end
+end
+
+function methods:IsShown()
+	return self._shown
+end
+
+function methods:SetEnabled(enabled)
+	enabled = enabled and true or false
+	if self._enabled == enabled then
+		return
+	end
+	self._enabled = enabled
+	if enabled then
+		self:_invoke("OnEnable", self)
+	else
+		self:_invoke("OnDisable", self)
+	end
+end
+
+function methods:IsEnabled()
+	return self._enabled
+end
+
+function methods:Enable()
+	self:SetEnabled(true)
+end
+
+function methods:Disable()
+	self:SetEnabled(false)
+end
+
+function methods:EnableMouse(enabled)
+	self._mouseEnabled = enabled and true or false
+end
+
+function methods:EnableMouseWheel(enabled)
+	self._mouseWheelEnabled = enabled and true or false
+end
+
+function methods:IsMouseEnabled()
+	return self._mouseEnabled
+end
+
+function methods:SetAlpha(alpha)
+	self._alpha = alpha
+end
+
+function methods:GetAlpha()
+	return self._alpha
+end
+
+function methods:SetScript(name, fn)
+	self._scripts[name] = fn
+end
+
+function methods:GetScript(name)
+	return self._scripts[name]
+end
+
+function methods:HookScript(name, fn)
+	local list = self._hooks[name]
+	if not list then
+		list = {}
+		self._hooks[name] = list
+	end
+	list[#list + 1] = fn
+end
+
+function methods:_invoke(name, ...)
+	local base = self._scripts[name]
+	if base then
+		base(...)
+	end
+	local hooks = self._hooks[name]
+	if hooks then
+		for index = 1, #hooks do
+			hooks[index](...)
+		end
+	end
+end
+
+function methods:SetPoint(point, a, b, c, d)
+	local relativeTo, relativePoint, x, y
+	if type(a) == "number" then
+		relativeTo, relativePoint, x, y = self._parent, point, a, b or 0
+	elseif a == nil then
+		relativeTo, relativePoint, x, y = self._parent, point, 0, 0
+	else
+		relativeTo, relativePoint, x, y = a, b or point, c or 0, d or 0
+	end
+	local record = {
+		point = point,
+		relativeTo = relativeTo,
+		relativePoint = relativePoint,
+		x = x,
+		y = y,
+	}
+	for index, existing in ipairs(self._points) do
+		if existing.point == point then
+			self._points[index] = record
+			self._pointsById[point] = record
+			return
+		end
+	end
+	self._points[#self._points + 1] = record
+	self._pointsById[point] = record
+end
+
+function methods:SetAllPoints()
+	-- Only used on textures/font strings, which do not drive layout maths.
+end
+
+function methods:ClearAllPoints()
+	self._points = {}
+	self._pointsById = {}
+end
+
+function methods:GetPoint(index)
+	local record = self._points[index or 1]
+	if not record then
+		return nil
+	end
+	return record.point, record.relativeTo, record.relativePoint, record.x, record.y
+end
+
+function methods:_resolveWidth()
+	if self._width then
+		return self._width
+	end
+	local tl, tr = self._pointsById.TOPLEFT, self._pointsById.TOPRIGHT
+	if tl and tr and tl.relativeTo == tr.relativeTo and tl.relativeTo then
+		return tl.relativeTo:GetWidth() + tr.x - tl.x
+	end
+	local left, right = self._pointsById.LEFT, self._pointsById.RIGHT
+	if left and right and left.relativeTo == right.relativeTo and left.relativeTo then
+		return left.relativeTo:GetWidth() + right.x - left.x
+	end
+	local bl, br = self._pointsById.BOTTOMLEFT, self._pointsById.BOTTOMRIGHT
+	if bl and br and bl.relativeTo == br.relativeTo and bl.relativeTo then
+		return bl.relativeTo:GetWidth() + br.x - bl.x
+	end
+	local tl2, br2 = self._pointsById.TOPLEFT, self._pointsById.BOTTOMRIGHT
+	if tl2 and br2 and tl2.relativeTo == br2.relativeTo and tl2.relativeTo then
+		return tl2.relativeTo:GetWidth() + br2.x - tl2.x
+	end
+	return 0
+end
+
+function methods:_resolveHeight()
+	if self._height then
+		return self._height
+	end
+	local tl, bl = self._pointsById.TOPLEFT, self._pointsById.BOTTOMLEFT
+	if tl and bl and tl.relativeTo == bl.relativeTo and tl.relativeTo then
+		return tl.relativeTo:GetHeight() + tl.y - bl.y
+	end
+	local tr, br = self._pointsById.TOPRIGHT, self._pointsById.BOTTOMRIGHT
+	if tr and br and tr.relativeTo == br.relativeTo and tr.relativeTo then
+		return tr.relativeTo:GetHeight() + tr.y - br.y
+	end
+	local tl2, br2 = self._pointsById.TOPLEFT, self._pointsById.BOTTOMRIGHT
+	if tl2 and br2 and tl2.relativeTo == br2.relativeTo and tl2.relativeTo then
+		return tl2.relativeTo:GetHeight() + tl2.y - br2.y
+	end
+	return 0
+end
+
+function methods:GetWidth()
+	return self:_resolveWidth()
+end
+
+function methods:GetHeight()
+	return self:_resolveHeight()
+end
+
+function methods:SetWidth(width)
+	self._width = width
+end
+
+function methods:SetHeight(height)
+	self._height = height
+end
+
+function methods:SetSize(width, height)
+	self._width = width
+	self._height = height
+	self:_invoke("OnSizeChanged", self, width, height)
+	self:_propagateSize()
+end
+
+-- Real WoW fires OnSizeChanged on anchored children when the parent resizes.
+function methods:_propagateSize()
+	for _, child in ipairs(self._children) do
+		if child._width == nil or child._height == nil then
+			child:_invoke("OnSizeChanged", child, child:GetWidth(), child:GetHeight())
+			child:_propagateSize()
+		end
+	end
+end
+
+function methods:CreateTexture(name, layer)
+	return NewWidget(self._world, "Texture", name, self)
+end
+
+function methods:CreateFontString(name, layer, template)
+	local fontString = NewWidget(self._world, "FontString", name, self, template)
+	fontString._font = template or "GameFontNormal"
+	return fontString
+end
+
+function methods:GetText()
+	return self._text
+end
+
+function methods:SetText(text)
+	if text == nil then
+		self._text = ""
+	else
+		self._text = tostring(text)
+	end
+	-- Real EditBox fires OnTextChanged on programmatic SetText with
+	-- userInput=false; scripts that react to typing must handle both.
+	self:_invoke("OnTextChanged", self, self._text, false)
+end
+
+function methods:SetTextColor(r, g, b, a)
+	self._textColor = { r, g, b, a or 1 }
+end
+
+function methods:SetShadowColor(r, g, b, a)
+	self._shadowColor = { r, g, b, a or 1 }
+end
+
+function methods:SetShadowOffset(x, y)
+	self._shadowOffset = { x, y }
+end
+
+function methods:SetJustifyH(justify)
+	self._justifyH = justify
+end
+
+function methods:SetWordWrap(wrap)
+	self._wordWrap = wrap
+end
+
+function methods:SetFontObject(font)
+	self._font = font
+end
+
+function methods:SetFont(font, size, flags)
+	self._font = font
+end
+
+function methods:SetTextInsets(left, right, top, bottom)
+	self._textInsets = { left, right, top, bottom }
+end
+
+function methods:SetAutoFocus(autoFocus)
+	self._autoFocus = autoFocus
+end
+
+function methods:SetNumeric(numeric)
+	self._numeric = numeric
+end
+
+function methods:SetMaxLetters(maxLetters)
+	self._maxLetters = maxLetters
+end
+
+function methods:SetFocus()
+	if self._focus then
+		return
+	end
+	self._focus = true
+	self:_invoke("OnEditFocusGained", self)
+end
+
+function methods:ClearFocus()
+	if not self._focus then
+		return
+	end
+	self._focus = false
+	self:_invoke("OnEditFocusLost", self)
+end
+
+function methods:HasFocus()
+	return self._focus
+end
+
+function methods:HighlightText()
+	self._highlighted = (self._highlighted or 0) + 1
+end
+
+function methods:SetTexture(texture)
+	self._texture = texture
+	self._atlas = nil
+	self._colorTexture = nil
+end
+
+function methods:SetAtlas(atlas, useAtlasSize)
+	self._atlas = atlas
+	self._texture = nil
+	self._colorTexture = nil
+end
+
+function methods:SetColorTexture(r, g, b, a)
+	self._colorTexture = { r, g, b, a or 1 }
+end
+
+function methods:SetVertexColor(r, g, b, a)
+	self._vertexColor = { r, g, b, a or 1 }
+end
+
+function methods:SetTexCoord(left, right, top, bottom)
+	self._texCoord = { left, right, top, bottom }
+end
+
+function methods:SetHorizTile(tile)
+	self._horizTile = tile
+end
+
+function methods:SetNormalAtlas(atlas)
+	self._normalAtlas = atlas
+end
+
+function methods:SetPushedAtlas(atlas)
+	self._pushedAtlas = atlas
+end
+
+function methods:SetDisabledAtlas(atlas)
+	self._disabledAtlas = atlas
+end
+
+function methods:SetHighlightAtlas(atlas)
+	self._highlightAtlas = atlas
+end
+
+function methods:SetChecked(checked)
+	self._checked = checked and true or false
+end
+
+function methods:GetChecked()
+	return self._checked
+end
+
+function methods:GetObjectType()
+	return self._kind
+end
+
+function methods:Click()
+	if not self._enabled then
+		return
+	end
+	if self._kind == "CheckButton" then
+		self._checked = not self._checked
+	end
+	local world = self._world
+	WithPrintCapture(world, function()
+		self:_invoke("OnClick", self, "LeftButton", false)
+	end)
+end
+
+function methods:RegisterEvent(event)
+	if not KNOWN_EVENTS[event] then
+		self._world.invalidEvents[#self._world.invalidEvents + 1] = tostring(event)
+		error("Attempt to register unknown event \"" .. tostring(event) .. "\"")
+	end
+	self._events[event] = true
+end
+
+function methods:UnregisterEvent(event)
+	self._events[event] = nil
+end
+
+function methods:RegisterForDrag(...)
+	self._dragButtons = { ... }
+end
+
+function methods:RegisterForClicks(...)
+	self._clickButtons = { ... }
+end
+
+function methods:SetMovable(movable)
+	self._movable = movable and true or false
+end
+
+function methods:IsMovable()
+	return self._movable == true
+end
+
+function methods:SetClampedToScreen(clamped)
+	self._clamped = clamped
+end
+
+function methods:SetToplevel(toplevel)
+	self._toplevel = toplevel and true or false
+end
+
+function methods:SetResizable(resizable)
+	self._resizable = resizable and true or false
+end
+
+function methods:IsResizable()
+	return self._resizable == true
+end
+
+function methods:SetResizeBounds(minWidth, minHeight, maxWidth, maxHeight)
+	self._minResizeWidth = minWidth
+	self._minResizeHeight = minHeight
+	self._maxResizeWidth = maxWidth
+	self._maxResizeHeight = maxHeight
+end
+
+function methods:StartMoving()
+	if not self._movable then
+		error("StartMoving called on a frame that is not movable")
+	end
+	self._moving = true
+end
+
+function methods:StartSizing(anchor, alwaysFromMouse)
+	if not self._resizable then
+		error("StartSizing called on a frame that is not resizable")
+	end
+	self._sizing = true
+end
+
+function methods:StopMovingOrSizing()
+	self._moving = false
+	self._sizing = false
+end
+
+function methods:IsMoving()
+	return self._moving == true
+end
+
+function methods:SetScrollChild(child)
+	self._scrollChild = child
+end
+
+function methods:UpdateScrollChildRect()
+	self._scrollRectUpdates = (self._scrollRectUpdates or 0) + 1
+end
+
+function methods:SetMinMaxValues(low, high)
+	self._min = low
+	self._max = high
+end
+
+function methods:SetValue(value)
+	self._value = value
+end
+
+function methods:GetValue()
+	return self._value
+end
+
+function methods:SetObeyStepOnDrag(obey)
+	self._obeyStep = obey
+end
+
+function methods:SetHitRectInsets(left, right, top, bottom)
+	self._hitRectInsets = { left, right, top, bottom }
+end
+
+function methods:SetFrameLevel(level)
+	self._frameLevel = level
+end
+
+function methods:GetFrameLevel()
+	return self._frameLevel or 0
+end
+
+function methods:SetDrawLayer(layer)
+	self._drawLayer = layer
+end
+
+function methods:GetStringWidth()
+	-- Rough width so wrapping logic in tests stays deterministic.
+	return #self._text * 6
+end
+
+function methods:GetStringHeight()
+	return 14
+end
+
+function methods:SetCursor(cursor)
+	self._world.cursor = cursor
+end
+
+--------------------------------------------------------------------------------
+-- World setup
+--------------------------------------------------------------------------------
+
+local function NewFrameFactory(world)
+	return function(kind, name, parent, template)
+		return NewWidget(world, kind, name, parent, template)
+	end
+end
+
+local function BuildTooltip()
+	local tooltip = { shown = false, owner = nil, anchor = nil, itemID = nil, lines = {} }
+	function tooltip:SetOwner(owner, anchor)
+		self.owner = owner
+		self.anchor = anchor
+		self.itemID = nil
+		self.lines = {}
+	end
+	function tooltip:AddLine(text, r, g, b)
+		self.lines[#self.lines + 1] = { text = text, r = r, g = g, b = b }
+	end
+	function tooltip:SetItemByID(itemID)
+		self.itemID = itemID
+		self.lines = {}
+		return true
+	end
+	function tooltip:ClearLines()
+		self.lines = {}
+	end
+	function tooltip:Show()
+		self.shown = true
+	end
+	function tooltip:Hide()
+		self.shown = false
+	end
+	return tooltip
+end
+
+-- Creates a fresh fake client and installs its globals. Returns the world table.
+function Fake.New(opts)
+	opts = opts or {}
+	local world = {
+		opts = opts,
+		frames = {},
+		prints = {},
+		sounds = {},
+		timers = {},
+		timersRun = 0,
+		invalidEvents = {},
+		itemNames = opts.itemNames or {},
+		itemIcons = opts.itemIcons or {},
+		itemCounts = opts.itemCounts or {},
+		itemBankCounts = opts.itemBankCounts or {},
+		schematics = opts.schematics or {},
+		tradeSkillSchematics = opts.tradeSkillSchematics or {},
+		countCalls = {},
+		schematicCalls = {},
+		tradeSkillSchematicCalls = {},
+		nameLookups = 0,
+		iconLookups = 0,
+		secureHooks = {},
+		lastPopup = nil,
+		popupsShown = 0,
+		triggered = {},
+	}
+	world.tooltip = BuildTooltip()
+	world.UIParent = NewWidget(world, "Frame", "UIParent", nil)
+	world.UIParent._width = 1024
+	world.UIParent._height = 768
+
+	-- Reset addon-visible globals from any previous world.
+	_G.SuppleCrafterFrame = nil
+	_G.SuppleCrafterAddButton = nil
+	_G.SuppleCrafterDB = nil
+	_G.ProfessionsFrame = nil
+	_G.UIParent = world.UIParent
+	_G.CreateFrame = NewFrameFactory(world)
+	_G.SlashCmdList = {}
+	_G.StaticPopupDialogs = {}
+	_G.YES = "Yes"
+	_G.NO = "No"
+	_G.GetMoney = function()
+		return world.opts.money or 1000000
+	end
+	_G.UnitName = function()
+		return world.opts.playerName or "Banshee"
+	end
+	_G.GetRealmName = function()
+		return world.opts.realmName or "Forever"
+	end
+	_G.time = os.time
+	_G.date = os.date
+	_G.GetItemInfo = function(itemID)
+		return world.itemNames[itemID] or ("Item " .. tostring(itemID))
+	end
+	_G.GameFontNormal = "GameFontNormal"
+	_G.GameFontNormalSmall = "GameFontNormalSmall"
+	_G.GameFontHighlight = "GameFontHighlight"
+	_G.GameFontHighlightSmall = "GameFontHighlightSmall"
+	_G.SOUNDKIT = {
+		UI_PROFESSION_TRACK_RECIPE_CHECKBOX = 206497,
+		IG_MAINMENU_OPTION_CHECKBOX_ON = 856,
+		IG_MAINMENU_OPTION_CHECKBOX_OFF = 857,
+		UC_LOOT_CLOSE = 1556,
+	}
+	_G.GameTooltip = world.tooltip
+
+	-- Real C_Item getters return nil for unknown items instead of erroring;
+	-- these throw options exist to stress the defensive pcall paths in
+	-- UI.lua, not to model documented API behaviour.
+	_G.C_Item = {
+		GetItemNameByID = function(itemID)
+			if world.opts.throwItemLookups then
+				error("item data unavailable")
+			end
+			world.nameLookups = world.nameLookups + 1
+			return world.itemNames[itemID]
+		end,
+		GetItemIconByID = function(itemID)
+			if world.opts.throwItemLookups then
+				error("item data unavailable")
+			end
+			world.iconLookups = world.iconLookups + 1
+			return world.itemIcons[itemID]
+		end,
+		GetItemCount = function(itemID, includeBank, includeUses, includeReagentBank, includeAccountBank)
+			world.countCalls[#world.countCalls + 1] = {
+				itemID = itemID,
+				includeBank = includeBank,
+				includeUses = includeUses,
+				includeReagentBank = includeReagentBank,
+				includeAccountBank = includeAccountBank,
+			}
+			if world.opts.throwItemCounts then
+				error("inventory unavailable")
+			end
+			local count = world.itemCounts[itemID] or 0
+			-- Bags plus the bank-only pile when the caller asks for the bank.
+			if includeBank or includeReagentBank then
+				count = count + (world.itemBankCounts[itemID] or 0)
+			end
+			return count
+		end,
+	}
+
+	_G.C_Timer = {
+		After = function(seconds, callback)
+			world.timers[#world.timers + 1] = {
+				seconds = seconds,
+				callback = callback,
+				cancelled = false,
+			}
+		end,
+		NewTimer = function(seconds, callback)
+			local entry = { seconds = seconds, callback = callback, cancelled = false }
+			function entry:Cancel()
+				self.cancelled = true
+			end
+			world.timers[#world.timers + 1] = entry
+			return entry
+		end,
+	}
+
+	_G.Professions = {
+		CanTrackRecipe = function(recipeInfo)
+			if world.opts.canTrack == false then
+				return false
+			end
+			if type(world.opts.canTrack) == "function" then
+				return world.opts.canTrack(recipeInfo)
+			end
+			return true
+		end,
+	}
+
+	local function GetSchematic(lookupTable, calls)
+		return function(recipeID, isRecraft)
+			calls[#calls + 1] = { recipeID = recipeID, isRecraft = isRecraft }
+			if world.opts.schematicError then
+				error("schematic lookup failed")
+			end
+			return lookupTable[recipeID]
+		end
+	end
+	_G.ProfessionsUtil = nil
+	if not opts.noProfessionsUtil then
+		_G.ProfessionsUtil = {
+			GetRecipeSchematic = GetSchematic(world.schematics, world.schematicCalls),
+		}
+	end
+	_G.C_TradeSkillUI = {
+		GetRecipeSchematic = GetSchematic(world.tradeSkillSchematics, world.tradeSkillSchematicCalls),
+	}
+
+	local registry = { callbacks = {} }
+	function registry:RegisterCallback(event, callback, target)
+		local list = self.callbacks[event]
+		if not list then
+			list = {}
+			self.callbacks[event] = list
+		end
+		list[#list + 1] = { callback = callback, target = target }
+	end
+	function registry:UnregisterCallback(event, callback, target)
+		local list = self.callbacks[event]
+		if not list then
+			return
+		end
+		for index = #list, 1, -1 do
+			if list[index].callback == callback and list[index].target == target then
+				table.remove(list, index)
+			end
+		end
+	end
+	function registry:UnregisterAllEvents()
+		self.callbacks = {}
+	end
+	_G.EventRegistry = registry
+	world.eventRegistry = registry
+
+	_G.PlaySound = function(soundID)
+		world.sounds[#world.sounds + 1] = soundID
+	end
+
+	_G.StaticPopup_Show = function(which, textArg1, textArg2)
+		local dialog = _G.StaticPopupDialogs[which]
+		world.lastPopup = { which = which, dialog = dialog, arg1 = textArg1, arg2 = textArg2 }
+		world.popupsShown = world.popupsShown + 1
+		return { which = which }
+	end
+
+	_G.hooksecurefunc = function(target, name, hook)
+		local original = target[name]
+		if type(original) ~= "function" then
+			error("hooksecurefunc: " .. tostring(name) .. " is not a function")
+		end
+		world.secureHooks[#world.secureHooks + 1] = name
+		target[name] = function(...)
+			local a, b, c, d = original(...)
+			hook(...)
+			return a, b, c, d
+		end
+	end
+
+	return world
+end
+
+-- Builds a fake ProfessionsFrame.CraftingPage.SchematicForm and installs it as
+-- the global ProfessionsFrame, like Blizzard_Professions does when it loads.
+function Fake.InstallProfessions(world, opts)
+	opts = opts or {}
+	local frame = NewWidget(world, "Frame", "ProfessionsFrame", _G.UIParent)
+	local page = {}
+	local form = {}
+	local checkbox
+
+	if not opts.noCheckbox then
+		checkbox = NewWidget(world, "CheckButton", nil, frame, "CheckboxWithLabelTemplate")
+		checkbox:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -24, 40)
+		checkbox:Hide()
+		form.TrackRecipeCheckbox = checkbox
+	end
+	form.Update = function()
+		world.formUpdates = (world.formUpdates or 0) + 1
+	end
+	form.Refresh = function()
+		world.formRefreshes = (world.formRefreshes or 0) + 1
+	end
+	form.Init = function()
+		world.formInits = (world.formInits or 0) + 1
+	end
+	form.GetRecipeInfo = function(self)
+		return self.recipeInfo
+	end
+	form.recipeInfo = nil
+
+	page.SelectRecipe = function(self, recipeID)
+		world.lastSelectedRecipe = recipeID
+	end
+	page.Refresh = function()
+		world.pageRefreshes = (world.pageRefreshes or 0) + 1
+	end
+	page.SchematicForm = form
+	frame.CraftingPage = page
+	_G.ProfessionsFrame = frame
+
+	world.professions = {
+		frame = frame,
+		page = page,
+		form = form,
+		checkbox = checkbox,
+	}
+	return world.professions
+end
+
+-- Loads Core.lua then UI.lua with the addon name and a fresh namespace.
+function Fake.LoadAddon(world, rootDir, loadBridge)
+	local root = {}
+	world.root = root
+	local coreChunk = assert(loadfile(rootDir .. "/Crafter_Core.lua"))
+	coreChunk("SuppleForever", root)
+	local uiChunk = assert(loadfile(rootDir .. "/Crafter_UI.lua"))
+	uiChunk("SuppleForever", root)
+	if loadBridge ~= false then
+		local bridgeChunk = assert(loadfile(rootDir .. "/Bridge.lua"))
+		bridgeChunk("SuppleForever", root)
+	end
+	world.ns = root.Crafter
+	world.UI = root.Crafter.UI
+	world.Bridge = root.Bridge
+	return root
+end
+
+function Fake.FireEvent(world, event, ...)
+	local snapshot = {}
+	for index = 1, #world.frames do
+		snapshot[index] = world.frames[index]
+	end
+	local args = { ... }
+	local argCount = select("#", ...)
+	WithPrintCapture(world, function()
+		for index = 1, #snapshot do
+			local frame = snapshot[index]
+			if frame._events[event] then
+				local handler = frame._scripts.OnEvent
+				if handler then
+					handler(frame, event, unpack(args, 1, argCount))
+				end
+			end
+		end
+	end)
+end
+
+function Fake.TriggerEvent(world, event, ...)
+	local list = world.eventRegistry.callbacks[event]
+	if not list then
+		return
+	end
+	local args = { ... }
+	local argCount = select("#", ...)
+	WithPrintCapture(world, function()
+		for index = 1, #list do
+			local entry = list[index]
+			entry.callback(entry.target, event, unpack(args, 1, argCount))
+		end
+	end)
+end
+
+function Fake.RunTimers(world)
+	local due = world.timers
+	world.timers = {}
+	WithPrintCapture(world, function()
+		for index = 1, #due do
+			local entry = due[index]
+			if not entry.cancelled then
+				world.timersRun = world.timersRun + 1
+				entry.callback()
+			end
+		end
+	end)
+end
+
+function Fake.AcceptPopup(world)
+	local popup = world.lastPopup
+	assert(popup and popup.dialog, "no popup is showing")
+	WithPrintCapture(world, function()
+		if type(popup.dialog.OnAccept) == "function" then
+			popup.dialog.OnAccept()
+		end
+	end)
+	world.lastPopup = nil
+end
+
+function Fake.FindFrame(world, predicate)
+	for index = 1, #world.frames do
+		if predicate(world.frames[index]) then
+			return world.frames[index]
+		end
+	end
+	return nil
+end
+
+return Fake

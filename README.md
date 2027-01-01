@@ -1,0 +1,93 @@
+# SuppleForever
+
+A World of Warcraft: Forever add-on (Interface `16001`) that combines SuppleStonks
+and SuppleCrafter into one window and one tracker. Version 1.0.0.
+
+Price your learned recipes at the auction house, see the profit after the 5%
+listing fee and the biggest batch your gold covers, and send a buy list to chat.
+When you pick a recipe to make, press **Track plan** and its target craft count
+goes straight into the SuppleForever tracking list: one place that shows the
+materials you still need, what you own in bags and bank, and how many crafts
+you have finished.
+
+## Install
+
+Unzip `SuppleForever-1.0.0.zip` into your Forever client's `Interface\AddOns`
+folder so you get `AddOns\SuppleForever\SuppleForever.toc`, then `/reload` and
+tick **SuppleForever** at character select.
+
+Remove the old `SuppleCrafter` and `SuppleStonks` add-on folders so you do not
+get duplicate buttons and windows. Your saved data carries over untouched:
+auction prices, learned recipes and plans live in `SuppleStonksDB`; tracked
+recipes, quantities, craft progress and window layout live in the per-character
+`SuppleCrafterDB`.
+
+## Use
+
+1. Open each profession window once (Tailoring, Leatherworking, Blacksmithing,
+   Alchemy, Engineering). SuppleForever records your learned recipes per
+   character.
+2. Type `/sf` to open the main window. Open the Auction House and press
+   **Scan Auction House** (or `/sf scan`). The scan sends read-only search
+   queries and leaves the Auction House open until it finishes.
+3. Pick a recipe on the left. The detail pane shows reagents, cost per craft,
+   the 5% fee, profit per craft, and the biggest batch your budget covers with
+   a buy list. Controls include profession tabs, search, **Profitable only**,
+   sort order, gold/silver/copper budget, **Use all my gold** and **Use reagents
+   I already own**.
+4. Press **Track plan** to add that recipe and its planned craft count to the
+   SuppleForever tracker. Press **Send to chat** to post the buy list.
+5. You can also add any recipe straight from the Professions window: the
+   **Add to Tracker** button sits beside **Track Recipe**.
+
+The tracker lists each material with `Bag / Bank` owned and **Need** remaining,
+plus the number still missing in red or a green check when covered. Craft
+progress uses the same bag-and-bank check on the output item: a `2/5` badge or
+green **Done** shows how many crafts you have completed, material totals shrink
+to the crafts left, and clicking the badge resets progress. Remove a recipe with
+the red `x` on the left of its icon, collapse or clear the list, lock, drag and
+resize the window. The close button hides it; `/sc` or `/sf list` shows it again.
+
+Slash commands: `/sf` opens or closes the main window, `/sf scan` starts an
+auction scan, `/sf list` and `/sc` toggle the tracker, `/sf help` lists commands.
+`/ss` and `/supplestonks` remain aliases for the old `/ss` commands.
+
+## How the numbers work
+
+- Sale price per craft: lowest auction price for the output, times its yield.
+- Reagent cost per craft: each reagent at its lowest per-unit auction price.
+  With **Use reagents I already own**, bag and bank items are consumed first at
+  no cost and the rest is priced from the auction house. There is no vendor
+  price guess: the game exposes the vendor sell price, not the purchase price.
+- Listing fee: 5% of the sale price, rounded to copper, paid on every craft.
+- Affordable crafts: the largest batch whose reagent cost plus fees fits your
+  budget. Profit assumes every item sells at the scanned price; an unsold
+  listing loses its upfront fee.
+- Tracker counts: bags plus the combined bank for your character; the account
+  bank and "uses" are excluded. Starting output count is the baseline, so items
+  you already owned do not count as crafts. Receiving the output from a quest,
+  trade or auction house counts the same as crafting it, and recipes with no
+  output item cannot measure progress this way.
+
+## Scope and storage
+
+No automatic crafting, bidding, posting or cancelling. Prices are account-wide
+in `SuppleStonksDB` along with window settings; learned recipes and plans are
+per character in the same table, and the tracker is per character in
+`SuppleCrafterDB`. Gold and inventory counts are read live when the window
+refreshes. Unofficial personal fan project; see `LICENSE` and `CHANGELOG.md`.
+
+## Development
+
+Pure logic lives in `Stonks_Engine.lua` and `Crafter_Core.lua`, with no WoW API
+calls. `Bridge.lua` connects the SuppleStonks detail pane to the SuppleCrafter
+tracker. Offline tests need Lua 5.1 (on `PATH` or in `%LUA51_DIR%`):
+
+```powershell
+powershell -File tools\check.ps1
+powershell -File tools\build-zip.ps1
+```
+
+`tools\check.ps1` runs syntax checks, all test suites, an ASCII source check and
+version consistency. `tools\build-zip.ps1` builds `dist\SuppleForever-<version>.zip`
+with a top-level `SuppleForever` folder and writes its SHA-256.
