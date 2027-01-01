@@ -149,6 +149,23 @@ T.test("hover + SPACE cycles junk, auction and crafting with native icons", func
 	T.equal(#world.usedItems, 1, "ordinary left-click still works")
 end)
 
+T.test("auto-sell waits for the merchant frame even when MERCHANT_SHOW fires first", function()
+	local opts = MakeBags()
+	opts.bagsDB = {
+		marks = { ["Item-1"] = "junk" },
+		autoSell = true,
+	}
+	local world, ns = Setup(opts)
+	Fake.FireEvent(world, "MERCHANT_SHOW")
+	T.equal(#world.usedItems, 0, "nothing sold before the frame is shown")
+	Fake.RunTimers(world)
+	T.equal(#world.usedItems, 0, "ticker waits instead of tearing down")
+	_G.MerchantFrame:Show()
+	Fake.RunTimers(world)
+	T.equal(#world.usedItems, 1, "sale starts once the frame is shown")
+	T.equal(world.usedItems[1].slot, 1)
+end)
+
 T.test("auto-sells only junk at a merchant and protects favourites and quest items", function()
 	local opts = MakeBags()
 	opts.bagsDB = {

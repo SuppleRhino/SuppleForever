@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.3
+- Fixed auto-sell stalling: the merchant context table was dropped when
+  `SellNext` was restructured to wait for the merchant frame, so every sale
+  check evaluated as "autosell off". The context is rebuilt each tick again,
+  and `MERCHANT_SHOW` before the frame is shown no longer tears the sale down.
+
 ## 1.8.2
 - Fixed junk auto-sell: it enumerated open bag buttons, so nothing was sold
   when the bags were closed at a merchant. Auto-sell now iterates bag slots

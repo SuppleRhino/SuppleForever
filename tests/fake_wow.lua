@@ -1779,7 +1779,7 @@ function Fake.InstallBags(world, opts)
 	end
 
 	_G.ItemLocation = {
-		CreateFromBagAndSlot = function(bag, slot)
+		CreateFromBagAndSlot = function(self, bag, slot)
 			local key = bag .. ":" .. slot
 			return { bag = bag, slot = slot, guid = world.bagGUIDs[key] }
 		end,

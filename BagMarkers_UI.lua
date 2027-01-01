@@ -147,7 +147,9 @@ GetKeyForSlot = function(bag, slot)
 	if type(info) ~= "table" or not info.itemID then
 		return nil
 	end
-	local location = ItemLocation and SafeCall(ItemLocation.CreateFromBagAndSlot, bag, slot) or nil
+	local location = ItemLocation and SafeCall(function()
+				return ItemLocation:CreateFromBagAndSlot(bag, slot)
+			end) or nil
 	local guid = location and C_Item and SafeCall(C_Item.GetItemGUID, location) or nil
 	if type(guid) ~= "string" or guid == "" then
 		-- Forever can withhold item GUIDs from addons; fall back to a
@@ -195,7 +197,9 @@ local function GetIdentity(button)
 		local info = type(C_Container) == "table" and C_Container.GetContainerItemInfo
 			and SafeCall(C_Container.GetContainerItemInfo, bag, slot) or nil
 		if type(info) == "table" and info.itemID then
-			local location = ItemLocation and SafeCall(ItemLocation.CreateFromBagAndSlot, bag, slot) or nil
+			local location = ItemLocation and SafeCall(function()
+				return ItemLocation:CreateFromBagAndSlot(bag, slot)
+			end) or nil
 			local guid = location and C_Item and SafeCall(C_Item.GetItemGUID, location) or nil
 			if type(guid) ~= "string" or guid == "" then
 				-- Forever can withhold item GUIDs from addons; fall back to a
@@ -408,9 +412,14 @@ local function Context()
 end
 
 local function SellNext()
-	local context = Context()
-	if not sale or not context.merchantOpen or not context.autoSell then
+	if not sale or not merchantOpen or not db.autoSell then
 		StopSelling()
+		return
+	end
+	-- The merchant frame may not be shown yet on MERCHANT_SHOW; wait for the
+	-- next tick instead of tearing the sale down.
+	local merchant = _G.MerchantFrame
+	if not merchant or not merchant:IsShown() then
 		return
 	end
 	sale.ticks = sale.ticks + 1
@@ -418,9 +427,11 @@ local function SellNext()
 		StopSelling()
 		return
 	end
-	if context.inCombat or context.cursorItem or context.inRepairMode or context.merchantTab ~= 1 then
+	if Context().inCombat or Context().cursorItem or Context().inRepairMode
+		or Context().merchantTab ~= 1 then
 		return
 	end
+	local context = Context()
 	local selected
 	ForEachBagItem(function(bag, slot, info, key)
 		if sale.candidates[key] and db.marks[key] == "junk"
@@ -464,11 +475,8 @@ end
 
 local function StartSelling()
 	StopSelling()
-	if not enabled or not db.autoSell or not merchantOpen or InCombatLockdown and InCombatLockdown() then
-		return
-	end
-	local context = Context()
-	if not context.merchantOpen then
+	if not enabled or not db.autoSell or not merchantOpen
+		or InCombatLockdown and InCombatLockdown() then
 		return
 	end
 	local candidates = {}
