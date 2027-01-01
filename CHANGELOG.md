@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3
+- Widened the talent planner window to 1260x632 and pinned the Plan Order
+  scrollbar 30px inside the sidebar so the scrollbar buttons sit well within
+  the window's right border.
+
 ## 1.1.2
 - Gave the planner more side margin, reserved extra room for the Plan Order
   scrollbar buttons, and scaled the frame down on small viewports so the whole

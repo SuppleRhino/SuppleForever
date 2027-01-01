@@ -824,8 +824,8 @@ function Fake.New(opts)
 	}
 	world.tooltip = BuildTooltip()
 	world.UIParent = NewWidget(world, "Frame", "UIParent", nil)
-	world.UIParent._width = 1280
-	world.UIParent._height = 800
+	world.UIParent._width = 1440
+	world.UIParent._height = 900
 
 	-- Reset addon-visible globals from any previous world.
 	_G.SuppleCrafterFrame = nil

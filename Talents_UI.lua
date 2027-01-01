@@ -16,7 +16,7 @@ local min = math.min
 local FRAME_NAME = "SuppleTalentPlannerFrame"
 local PLAN_BUTTON_NAME = "SuppleForeverTalentPlanButton"
 local PLAN_BUTTON_ICON = "Interface\\Icons\\INV_Misc_Book_09"
-local FRAME_W, FRAME_H = 1120, 608
+local FRAME_W, FRAME_H = 1260, 632
 local CONTENT_LEFT, CONTENT_RIGHT, CONTENT_TOP, CONTENT_BOTTOM = 16, -16, -34, 14
 local CONTENT_W = FRAME_W + CONTENT_RIGHT + CONTENT_LEFT
 local CONTENT_H = FRAME_H - math.abs(CONTENT_TOP) - CONTENT_BOTTOM
@@ -24,7 +24,7 @@ local TOPBAR_H = 26
 local FOOTER_H = 20
 local BODY_H = CONTENT_H - TOPBAR_H - 8 - FOOTER_H - 6
 local TREE_GAP = 10
-local SIDEBAR_W = 248
+local SIDEBAR_W = 280
 local SIDEBAR_GAP = 12
 -- UIPanelScrollBarTemplate places an 18px up/down button 6px past the scroll
 -- frame's right edge; keep both buttons clear of the sidebar's border.
@@ -683,6 +683,13 @@ local function buildFrame()
 	local scrollFrame = CreateFrame("ScrollFrame", nil, sidebar, "UIPanelScrollFrameTemplate")
 	scrollFrame:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 8, -38)
 	scrollFrame:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", SCROLL_RIGHT_PAD, 10)
+	-- Pin the native scrollbar itself inside the sidebar so its up/down buttons
+	-- cannot spill past the sidebar or window border at any UI scale.
+	if scrollFrame.ScrollBar then
+		scrollFrame.ScrollBar:ClearAllPoints()
+		scrollFrame.ScrollBar:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", -30, -44)
+		scrollFrame.ScrollBar:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", -30, 26)
+	end
 	local scrollChild = CreateFrame("Frame", nil, scrollFrame)
 	scrollChild:SetSize(SCROLL_W, 1)
 	scrollFrame:SetScrollChild(scrollChild)
