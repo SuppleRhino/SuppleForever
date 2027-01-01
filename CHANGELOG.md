@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+- Highlights the next unlearned pick directly on the native Talents menu
+  buttons with a gold **Next** marker, so the planner does not need to be open
+  while levelling.
+- Planner talent buttons now use Blizzard's native talent button art with a
+  compact grid and window margins that stay inside the frame.
+
 ## 1.1.0
 - Added the talent planner: a **Plan** button (book icon) beside **Apply** in
   the in-game Talents menu, and `/sf plan` to open it directly.
@@ -11,11 +18,7 @@
   a rank and prunes later picks that depended on it; **Undo** and **Clear**
   revise the plan. A plan holds up to 51 points.
 - Highlights the next unlearned pick in gold in the talent tree and the Plan
-  Order list, and dims picks already learned in game as you level. The same
-  gold **Next** marker appears on the native Talents menu buttons, so the next
-  talent is visible without opening the planner.
-- Planner talent buttons use Blizzard's native talent button art and a compact
-  layout with margins that stay inside the window.
+  Order list, and dims picks already learned in game as you level.
 - Saves plans per class and tree in the account-wide `SuppleTalentDB`,
   independent of your actual learned talents.
 
