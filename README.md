@@ -107,3 +107,13 @@ powershell -File tools\build-zip.ps1
 `tools\check.ps1` runs syntax checks, all test suites, an ASCII source check and
 version consistency. `tools\build-zip.ps1` builds `dist\SuppleForever-<version>.zip`
 with a top-level `SuppleForever` folder and writes its SHA-256.
+
+### Versioning
+
+Bump `SuppleForever.toc`, `README.md`, `Stonks_Core.lua` (`ns.VERSION`) and
+`CHANGELOG.md` together, commit, then build a matching zip for every iteration:
+
+- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.1.1` -> `1.1.2`).
+- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.1.1` -> `1.2.0`).
+- Full redo or overhaul: `(N+1).0.0` (major bump, minor and patch reset,
+  e.g. `1.1.1` -> `2.0.0`).
