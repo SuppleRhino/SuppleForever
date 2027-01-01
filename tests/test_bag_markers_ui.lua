@@ -38,10 +38,16 @@ local function Button(world, bag, slot)
 	return frame and frame.Items[slot] or nil
 end
 
+local function Hover(world, bag, slot)
+	local button = Button(world, bag, slot)
+	button:_invoke("OnEnter", button)
+end
+
 local function CtrlClick(world, bag, slot)
-	world.controlDown = true
-	_G.ContainerFrameItemButtonMixin.OnClick(Button(world, bag, slot), "LeftButton")
-	world.controlDown = false
+	Hover(world, bag, slot)
+	local owner = _G.SuppleBagCycleButton
+	T.isTrue(owner ~= nil, "secure cycle button exists")
+	_G.SuppleBagCycleButton:_invoke("OnClick", _G.SuppleBagCycleButton, "LeftButton")
 end
 
 local function MakeBags()
@@ -77,7 +83,7 @@ T.test("Ctrl+click cycles junk, auction and crafting with native icons", functio
 	T.isTrue(overlay.grey:IsShown(), "junk grey overlay")
 	T.isTrue(overlay.line:IsShown(), "junk diagonal strike")
 	T.isFalse(overlay.icon:IsShown())
-	T.equal(#world.buttonClicks, 0, "normal click handler was suppressed")
+	T.equal(#world.buttonClicks, 0, "normal click handler was not used")
 	T.equal(#world.usedItems, 0, "item was not moved or used")
 
 	CtrlClick(world, 0, 1)
@@ -94,7 +100,15 @@ T.test("Ctrl+click cycles junk, auction and crafting with native icons", functio
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], nil, "cycles back to unmarked")
 	T.isFalse(overlay.icon:IsShown(), "marker cleared")
 
-	world.controlDown = false
+	local binding = nil
+	for _, entry in pairs(world.overrideBindings) do
+		binding = entry
+	end
+	T.isTrue(binding ~= nil, "CTRL-BUTTON1 secure override binding installed")
+	T.equal(binding.key, "CTRL-BUTTON1")
+	T.equal(binding.buttonName, "SuppleBagCycleButton")
+
+	button:_invoke("OnLeave", button)
 	_G.ContainerFrameItemButtonMixin.OnClick(button, "LeftButton")
 	T.equal(#world.usedItems, 1, "ordinary left-click still works")
 end)
@@ -149,18 +163,20 @@ T.test("settings toggle disables marking and selling", function()
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], "junk", "re-enabled")
 end)
 
-T.test("bag position lock saves, restores and resets positions", function()
+T.test("bag drag handle saves, restores and resets positions", function()
 	local opts = MakeBags()
 	local world, ns = Setup(opts)
 	local frame = _G.ContainerFrame1
+	local handle = frame.SuppleBagHandle
+	T.isTrue(handle ~= nil, "drag handle created")
 	local controls = frame.SuppleBagControls
-	T.isTrue(controls ~= nil, "bag controls created")
-	T.equal(controls.lock:GetText(), "Lock", "locked by default")
+	T.isTrue(controls ~= nil, "lock/reset controls created")
+	T.equal(controls.lock:GetText(), "Lock", "unlocked by default")
+	T.isTrue(handle:IsMouseEnabled(), "drag handle active when unlocked")
 
-	controls.lock:Click()
-	T.equal(controls.lock:GetText(), "Free")
+	handle:_invoke("OnDragStart", handle)
 	frame:SetPoint("BOTTOMRIGHT", _G.UIParent, "BOTTOMRIGHT", -40, 120)
-	frame:StopMovingOrSizing()
+	handle:_invoke("OnDragStop", handle)
 	T.equal(_G.SuppleBagsDB.positions.ContainerFrame1.x, -40)
 	T.equal(_G.SuppleBagsDB.positions.ContainerFrame1.y, 120)
 
@@ -169,6 +185,12 @@ T.test("bag position lock saves, restores and resets positions", function()
 	local _, _, _, x, y = frame:GetPoint(1)
 	T.equal(x, -40, "position restored")
 	T.equal(y, 120)
+
+	controls.lock:Click()
+	T.equal(controls.lock:GetText(), "Free", "locked")
+	T.isFalse(handle:IsMouseEnabled(), "drag handle disabled when locked")
+	controls.lock:Click()
+	T.equal(controls.lock:GetText(), "Lock", "unlocked again")
 
 	controls.reset:Click()
 	T.equal(next(_G.SuppleBagsDB.positions), nil, "reset clears saved positions")

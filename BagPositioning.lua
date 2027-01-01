@@ -1,30 +1,16 @@
 -- SuppleForever - BagPositioning.lua
--- Remembers Blizzard bag window positions per character with a lock and reset
--- control. Uses the native movable bag frames; no resizing or layout hacks.
+-- Remembers Blizzard bag window positions per character. Forever's bag title
+-- bar is not draggable by default, so each bag gets a dedicated drag handle
+-- over its title area, plus Lock and Reset controls on the main bag.
 local _, root = ...
 local UI = {}
 root.BagPositioning = UI
 
-local BAG_NAMES = {
-	"ContainerFrame1", "ContainerFrame2", "ContainerFrame3", "ContainerFrame4",
-	"ContainerFrame5", "ContainerFrame6", "ContainerFrame7",
-	"ContainerFrameCombinedBags",
-}
-
 local db
 local enabled = true
-local hooked = false
-
-local function SafeCall(fn, ...)
-	if type(fn) ~= "function" then
-		return nil
-	end
-	local ok, result = pcall(fn, ...)
-	if not ok then
-		return nil
-	end
-	return result
-end
+local registered = setmetatable({}, { __mode = "k" })
+local hookedAnchors = false
+local ticker = nil
 
 local function LoadDB()
 	if type(SuppleBagsDB) ~= "table" then
@@ -35,12 +21,22 @@ local function LoadDB()
 		db.positions = {}
 	end
 	if db.bagsLocked == nil then
-		db.bagsLocked = true
+		db.bagsLocked = false
 	end
 end
 LoadDB()
 UI.LoadDB = LoadDB
 UI.GetDB = function() return db end
+
+local function BagNames()
+	local names = {}
+	local count = NUM_CONTAINER_FRAMES or NUM_BAG_SLOTS or 6
+	for index = 1, count do
+		names[#names + 1] = "ContainerFrame" .. index
+	end
+	names[#names + 1] = "ContainerFrameCombinedBags"
+	return names
+end
 
 local function SavePosition(frame)
 	if not enabled or type(frame) ~= "table" or InCombatLockdown and InCombatLockdown() then
@@ -64,7 +60,7 @@ local function RestorePositions()
 	if not enabled or db.bagsLocked or InCombatLockdown and InCombatLockdown() then
 		return
 	end
-	for _, name in ipairs(BAG_NAMES) do
+	for _, name in ipairs(BagNames()) do
 		local frame = _G[name]
 		local saved = db.positions[name]
 		if type(frame) == "table" and type(saved) == "table" and type(frame.SetPoint) == "function" then
@@ -83,6 +79,7 @@ local function EnsureControls(frame)
 	local holder = CreateFrame("Frame", nil, frame)
 	holder:SetSize(92, 20)
 	holder:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -6)
+	holder:SetFrameLevel(frame:GetFrameLevel() + 32)
 
 	local reset = CreateFrame("Button", nil, holder, "UIPanelButtonTemplate")
 	reset:SetSize(44, 18)
@@ -100,13 +97,18 @@ local function EnsureControls(frame)
 	lock:SetSize(42, 18)
 	lock:SetPoint("RIGHT", reset, "LEFT", -4, 0)
 	local function RefreshText()
-		lock:SetText(db.bagsLocked and "Lock" or "Free")
+		lock:SetText(db.bagsLocked and "Free" or "Lock")
 	end
 	RefreshText()
 	lock:SetScript("OnClick", function()
 		if InCombatLockdown and InCombatLockdown() then return end
 		db.bagsLocked = not db.bagsLocked
 		RefreshText()
+		for bagFrame in pairs(registered) do
+			if bagFrame.SuppleBagHandle then
+				bagFrame.SuppleBagHandle:EnableMouse(not db.bagsLocked)
+			end
+		end
 		if not db.bagsLocked then
 			RestorePositions()
 		end
@@ -117,27 +119,67 @@ local function EnsureControls(frame)
 	frame.SuppleBagControls = holder
 end
 
-local function Install()
-	if hooked then
+local function RegisterBag(frame)
+	if not enabled or type(frame) ~= "table" or registered[frame] then
 		return
 	end
-	hooked = true
-	if type(hooksecurefunc) == "function" and type(UpdateContainerFrameAnchors) == "function" then
-		hooksecurefunc("UpdateContainerFrameAnchors", RestorePositions)
+	if InCombatLockdown and InCombatLockdown() then
+		return
 	end
-	for _, name in ipairs(BAG_NAMES) do
+	registered[frame] = true
+	frame:SetMovable(true)
+	frame:SetClampedToScreen(true)
+
+	local handle = CreateFrame("Frame", nil, frame)
+	handle:SetPoint("TOPLEFT", frame, "TOPLEFT", 35, -3)
+	handle:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -35, -28)
+	handle:SetFrameLevel(frame:GetFrameLevel() + 30)
+	handle:RegisterForDrag("LeftButton")
+	handle:SetScript("OnDragStart", function()
+		if db.bagsLocked or InCombatLockdown and InCombatLockdown() then return end
+		frame:StartMoving()
+	end)
+	handle:SetScript("OnDragStop", function()
+		frame:StopMovingOrSizing()
+		SavePosition(frame)
+	end)
+	handle:EnableMouse(not db.bagsLocked)
+	frame.SuppleBagHandle = handle
+
+	frame:HookScript("OnShow", RestorePositions)
+	local name = frame:GetName()
+	if name == "ContainerFrame1" or name == "ContainerFrameCombinedBags" then
+		EnsureControls(frame)
+	end
+end
+
+local function Refresh()
+	if not enabled then
+		return
+	end
+	for _, name in ipairs(BagNames()) do
 		local frame = _G[name]
 		if type(frame) == "table" then
-			if type(frame.StopMovingOrSizing) == "function" then
-				hooksecurefunc(frame, "StopMovingOrSizing", function(self)
-					SavePosition(self)
-				end)
-			end
-			if name == "ContainerFrame1" or name == "ContainerFrameCombinedBags" then
-				EnsureControls(frame)
+			RegisterBag(frame)
+			if registered[frame] and frame.SuppleBagHandle then
+				frame.SuppleBagHandle:EnableMouse(not db.bagsLocked)
 			end
 		end
 	end
+	RestorePositions()
+end
+UI.Refresh = Refresh
+
+local function Install()
+	Refresh()
+	if hookedAnchors then
+		return
+	end
+	if type(hooksecurefunc) == "function" and type(UpdateContainerFrameAnchors) == "function" then
+		hookedAnchors = true
+		hooksecurefunc("UpdateContainerFrameAnchors", Refresh)
+	end
+	ticker = C_Timer and C_Timer.NewTicker and C_Timer.NewTicker(0.5, Refresh)
 end
 
 local EVENTS = {
@@ -156,18 +198,19 @@ driver:SetScript("OnEvent", function(self, event)
 		LoadDB()
 		Install()
 	end
-	RestorePositions()
+	Refresh()
 end)
 
 function UI.SetEnabled(value)
 	enabled = value and true or false
 	if enabled then
 		Install()
-		RestorePositions()
 	else
-		for _, name in ipairs(BAG_NAMES) do
-			local frame = _G[name]
-			if type(frame) == "table" and frame.SuppleBagControls then
+		for frame in pairs(registered) do
+			if frame.SuppleBagHandle then
+				frame.SuppleBagHandle:EnableMouse(false)
+			end
+			if frame.SuppleBagControls then
 				frame.SuppleBagControls:Hide()
 			end
 		end

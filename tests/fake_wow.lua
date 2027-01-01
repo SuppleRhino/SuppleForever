@@ -320,6 +320,24 @@ function methods:SetScript(name, fn)
 	self._scripts[name] = fn
 end
 
+function methods:SetAttribute(name, value)
+	self._attributes = self._attributes or {}
+	self._attributes[name] = value
+end
+
+function methods:IsMouseOver()
+	return self._mouseOver ~= false
+end
+
+function methods:EnumerateItems()
+	local list = self.Items or {}
+	local index = 0
+	return function()
+		index = index + 1
+		return list[index]
+	end
+end
+
 function methods:GetScript(name)
 	return self._scripts[name]
 end
@@ -912,6 +930,11 @@ function Fake.New(opts)
 	_G.ContainerFrameItemButtonMixin = nil
 	_G.ContainerFrameCombinedBags = nil
 	_G.MerchantFrame = nil
+	_G.NUM_CONTAINER_FRAMES = 7
+	_G.ClearOverrideBindings = function() end
+	_G.SetOverrideBindingClick = function() end
+	_G.RegisterStateDriver = function() end
+	_G.GetCurrentKeyBoardFocus = function() end
 	_G.Enum = { TooltipDataLineType = { QuestObjective = 8 } }
 	_G.Settings = {
 		VarType = { Boolean = 1 },
@@ -1725,6 +1748,15 @@ function Fake.InstallBags(world, opts)
 	world.cursorItem = nil
 	world.anchorsUpdated = 0
 
+	world.overrideBindings = {}
+	_G.ClearOverrideBindings = function(owner)
+		world.overrideBindings[owner] = nil
+	end
+	_G.SetOverrideBindingClick = function(owner, priority, key, buttonName, mouseButton)
+		world.overrideBindings[owner] = {
+			key = key, buttonName = buttonName, mouseButton = mouseButton,
+		}
+	end
 	_G.IsControlKeyDown = function() return world.controlDown end
 	_G.InCombatLockdown = function() return world.inCombat end
 	_G.GetCursorInfo = function() return world.cursorItem and "item" or nil end
@@ -1808,6 +1840,7 @@ function Fake.InstallBags(world, opts)
 		local frame = NewWidget(world, "Frame", "ContainerFrame" .. (bag + 1), container)
 		frame:SetSize(256, 256)
 		frame:SetPoint("BOTTOMRIGHT", _G.UIParent, "BOTTOMRIGHT", -20, 80 + bag * 24)
+		frame:Show()
 		frame.Items = {}
 		for slot = 1, (world.bagSlots[bag] or 0) do
 			local button = NewWidget(world, "ItemButton", nil, frame)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.1
+- Fixed bag markers in Forever: replaced the Mainline `OnClick` mixin hook
+  with hover tracking and a secure `CTRL-BUTTON1` override binding, and use
+  `container:EnumerateItems()` for bag buttons and merchant auto-sell.
+- Fixed bag repositioning: added a dedicated title-bar drag handle on each bag
+  (Forever's native title bar is not draggable), unlocked dragging by default,
+  and hooked `UpdateContainerFrameAnchors` to restore saved positions.
+
 ## 1.5.0
 - Added **Bag markers** under a new settings section: Ctrl+click a bag item to
   cycle unmarked > Junk (silver strike and grey overlay) > Auction (native gold

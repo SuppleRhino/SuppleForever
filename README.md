@@ -1,7 +1,7 @@
 # SuppleForever
 
 A World of Warcraft: Forever add-on (Interface `16001`) that combines SuppleStonks
-and SuppleCrafter into one window and one tracker. Version 1.5.0.
+and SuppleCrafter into one window and one tracker. Version 1.5.1.
 
 Price your learned recipes at the auction house, see the profit after the 5%
 listing fee and the biggest batch your gold covers, and send a buy list to chat.
@@ -12,7 +12,7 @@ you have finished.
 
 ## Install
 
-Unzip `SuppleForever-1.5.0.zip` into your Forever client's `Interface\AddOns`
+Unzip `SuppleForever-1.5.1.zip` into your Forever client's `Interface\AddOns`
 folder so you get `AddOns\SuppleForever\SuppleForever.toc`, then `/reload` and
 tick **SuppleForever** at character select.
 
@@ -61,7 +61,8 @@ recipes, quantities, craft progress and window layout live in the per-character
    unmarked** (silver strike, gold coin and anvil markers). Junk is auto-sold
    when you open a merchant; favourites and protected items are never sold.
    Use `/jm autosell on|off` or `/jm settings`. Bag window positions are saved
-   per character with **Lock** and **Reset** buttons on the main bag.
+   per character; drag a bag by its title bar and use **Lock** / **Reset** on
+   the main bag.
 
 The tracker lists each material with `Bag / Bank` owned and **Need** remaining,
 plus the number still missing in red or a green check when covered. Craft
@@ -132,10 +133,10 @@ with a top-level `SuppleForever` folder and writes its SHA-256.
 Bump `SuppleForever.toc`, `README.md`, `Stonks_Core.lua` (`ns.VERSION`) and
 `CHANGELOG.md` together, commit, then build a matching zip for every iteration:
 
-- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.5.0` -> `1.5.1`).
-- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.5.0` -> `1.6.0`).
+- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.5.1` -> `1.5.2`).
+- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.5.1` -> `1.6.0`).
 - Full redo or overhaul: `(N+1).0.0` (major bump, minor and patch reset,
-  e.g. `1.5.0` -> `2.0.0`).
+  e.g. `1.5.1` -> `2.0.0`).
 
 ### New features and settings
 

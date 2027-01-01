@@ -2,6 +2,10 @@
 -- Ctrl+click bag items to cycle Junk / Auction / Crafting markers, overlay
 -- native icons on those slots, and auto-sell only Junk at merchants while
 -- leaving favourites and protected items alone.
+--
+-- Uses a hover-tracked secure CTRL-BUTTON1 override binding instead of
+-- replacing Blizzard's item-button click handler, so normal bag clicks stay
+-- intact and the binding clears itself on entering combat.
 local _, root = ...
 local BagMarkers = root.BagMarkers or {}
 local Core = assert(BagMarkers.Core, "BagMarkers_Core.lua must load first")
@@ -10,14 +14,16 @@ BagMarkers.UI = UI
 
 local JUNK_GREY = { 0.25, 0.25, 0.25, 0.3 }
 local MARKER_SIZE = 14
+local REFRESH_INTERVAL = 0.15
 
 local db
 local enabled = true
-local hooked = false
+local installed = false
 local merchantOpen = false
 local ticker = nil
 local sale = nil
-local frames = {}
+local bindingOwner, cycleButton, hoveredButton, refreshTicker
+local registeredButtons = setmetatable({}, { __mode = "k" })
 
 local function SafeCall(fn, ...)
 	if type(fn) ~= "function" then
@@ -45,6 +51,39 @@ end
 LoadDB()
 UI.LoadDB = LoadDB
 UI.GetDB = function() return db end
+
+local function Containers()
+	local list = {}
+	local combined = _G.ContainerFrameCombinedBags
+	if type(combined) == "table" then
+		list[#list + 1] = combined
+	end
+	local count = NUM_CONTAINER_FRAMES or NUM_BAG_SLOTS or 6
+	for index = 1, count do
+		local frame = _G["ContainerFrame" .. index]
+		if type(frame) == "table" then
+			list[#list + 1] = frame
+		end
+	end
+	return list
+end
+UI.GetContainers = Containers
+
+local function EachButton(callback)
+	for _, container in ipairs(Containers()) do
+		if container:IsShown() then
+			if type(container.EnumerateItems) == "function" then
+				for button in container:EnumerateItems() do
+					callback(button)
+				end
+			elseif type(container.Items) == "table" then
+				for _, button in ipairs(container.Items) do
+					callback(button)
+				end
+			end
+		end
+	end
+end
 
 local function GetIdentity(button)
 	if type(button) ~= "table" or type(button.GetBagID) ~= "function"
@@ -119,25 +158,56 @@ local function UpdateButton(button)
 	end
 end
 
+local function UpdateHoverBinding()
+	if not enabled or InCombatLockdown and InCombatLockdown() or not bindingOwner then
+		return
+	end
+	ClearOverrideBindings(bindingOwner)
+	if not hoveredButton or not hoveredButton:IsShown() or not hoveredButton:IsMouseOver() then
+		return
+	end
+	if GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() then
+		return
+	end
+	local _, _, _, guid = GetIdentity(hoveredButton)
+	if guid then
+		SetOverrideBindingClick(bindingOwner, true, "CTRL-BUTTON1", "SuppleBagCycleButton", "LeftButton")
+	end
+end
+
+local function RegisterButton(button)
+	if not button or registeredButtons[button] then
+		return
+	end
+	registeredButtons[button] = true
+	button:HookScript("OnEnter", function(owner)
+		hoveredButton = owner
+		UpdateButton(owner)
+		UpdateHoverBinding()
+	end)
+	button:HookScript("OnLeave", function(owner)
+		if hoveredButton == owner then
+			hoveredButton = nil
+		end
+		UpdateHoverBinding()
+	end)
+	button:HookScript("OnHide", function(owner)
+		if hoveredButton == owner then
+			hoveredButton = nil
+		end
+		UpdateHoverBinding()
+	end)
+end
+
 local function RefreshBags()
 	if not enabled then
 		return
 	end
-	local containers = (type(ContainerFrameContainer) == "table"
-		and ContainerFrameContainer.ContainerFrames) or {}
-	for _, frame in ipairs(containers) do
-		if type(frame) == "table" and frame.Items then
-			for _, button in ipairs(frame.Items) do
-				UpdateButton(button)
-			end
-		end
-	end
-	local combined = _G.ContainerFrameCombinedBags
-	if type(combined) == "table" and combined.Items then
-		for _, button in ipairs(combined.Items) do
-			UpdateButton(button)
-		end
-	end
+	EachButton(function(button)
+		RegisterButton(button)
+		UpdateButton(button)
+	end)
+	UpdateHoverBinding()
 end
 UI.RefreshBags = RefreshBags
 
@@ -153,27 +223,30 @@ local function CycleMark(guid)
 end
 UI.CycleMark = CycleMark
 
-local function HookButtons()
-	if hooked then
+local function Install()
+	if installed or InCombatLockdown and InCombatLockdown() then
 		return
 	end
-	local mixin = ContainerFrameItemButtonMixin
-	if type(mixin) ~= "table" or type(mixin.OnClick) ~= "function" then
-		return
+	installed = true
+	if type(RegisterStateDriver) == "function" then
+		bindingOwner = CreateFrame("Frame", nil, UIParent, "SecureHandlerStateTemplate")
+		bindingOwner:SetAttribute("_onstate-combat", "if newstate == 'combat' then self:ClearBindings() end")
+		RegisterStateDriver(bindingOwner, "combat", "[combat] combat; peace")
 	end
-	hooked = true
-	local original = mixin.OnClick
-	mixin.OnClick = function(self, mouseButton)
-		if enabled and mouseButton == "LeftButton" and IsControlKeyDown()
-			and not InCombatLockdown() then
-			local _, _, _, guid = GetIdentity(self)
-			if guid then
-				CycleMark(guid)
-				return
-			end
+	cycleButton = CreateFrame("Button", "SuppleBagCycleButton", UIParent)
+	cycleButton:RegisterForClicks("AnyUp")
+	cycleButton:SetScript("OnClick", function()
+		if not enabled or not hoveredButton or not hoveredButton:IsMouseOver() then
+			return
 		end
-		return original(self, mouseButton)
-	end
+		local _, _, _, guid = GetIdentity(hoveredButton)
+		if guid then
+			CycleMark(guid)
+		end
+	end)
+	refreshTicker = C_Timer and C_Timer.NewTicker
+		and C_Timer.NewTicker(REFRESH_INTERVAL, RefreshBags)
+	RefreshBags()
 end
 
 local function StopSelling()
@@ -211,47 +284,40 @@ local function SellNext()
 	if context.inCombat or context.cursorItem or context.inRepairMode or context.merchantTab ~= 1 then
 		return
 	end
-	local containers = (type(ContainerFrameContainer) == "table"
-		and ContainerFrameContainer.ContainerFrames) or {}
 	local selected
-	for _, frame in ipairs(containers) do
-		if type(frame) == "table" and frame.Items then
-			for _, button in ipairs(frame.Items) do
-				local bag, slot, info, guid = GetIdentity(button)
-				if bag and sale.candidates[guid] and db.marks[guid] == "junk" then
-					if (sale.tries[guid] or 0) < 3 then
-						sale.found = true
-						if not selected and not info.isLocked then
-							local price = select(11, C_Item.GetItemInfo(info.hyperlink or info.itemID))
-							if price then
-								if price > 0 then
-									local purchase = C_Container.GetContainerItemPurchaseInfo
-										and SafeCall(C_Container.GetContainerItemPurchaseInfo, bag, slot, false)
-									local quest = C_Container.GetContainerItemQuestInfo
-										and SafeCall(C_Container.GetContainerItemQuestInfo, bag, slot)
-									local item = {
-										isLocked = info.isLocked,
-										hasNoValue = info.hasNoValue,
-										hasLoot = info.hasLoot,
-										isQuestItem = quest and (quest.isQuestItem or quest.questID ~= nil),
-										refundable = purchase and purchase.refundSeconds and purchase.refundSeconds > 0,
-									}
-									local ok = Core.ShouldSell(db.marks[guid], item, context)
-									if ok then
-										selected = { bag = bag, slot = slot, guid = guid }
-									elseif item.isQuestItem or item.refundable or info.hasNoValue then
-										sale.candidates[guid] = nil
-									end
-								else
-									sale.candidates[guid] = nil
-								end
-							end
+	EachButton(function(button)
+		local bag, slot, info, guid = GetIdentity(button)
+		if bag and sale.candidates[guid] and db.marks[guid] == "junk"
+			and (sale.tries[guid] or 0) < 3 then
+			sale.found = true
+			if not selected and not info.isLocked then
+				local price = select(11, C_Item.GetItemInfo(info.hyperlink or info.itemID))
+				if price then
+					if price > 0 then
+						local purchase = C_Container.GetContainerItemPurchaseInfo
+							and SafeCall(C_Container.GetContainerItemPurchaseInfo, bag, slot, false)
+						local quest = C_Container.GetContainerItemQuestInfo
+							and SafeCall(C_Container.GetContainerItemQuestInfo, bag, slot)
+						local item = {
+							isLocked = info.isLocked,
+							hasNoValue = info.hasNoValue,
+							hasLoot = info.hasLoot,
+							isQuestItem = quest and (quest.isQuestItem or quest.questID ~= nil),
+							refundable = purchase and purchase.refundSeconds and purchase.refundSeconds > 0,
+						}
+						local ok = Core.ShouldSell(db.marks[guid], item, context)
+						if ok then
+							selected = { bag = bag, slot = slot, guid = guid }
+						elseif item.isQuestItem or item.refundable or info.hasNoValue then
+							sale.candidates[guid] = nil
 						end
+					else
+						sale.candidates[guid] = nil
 					end
 				end
 			end
 		end
-	end
+	end)
 	if selected then
 		sale.tries[selected.guid] = (sale.tries[selected.guid] or 0) + 1
 		C_Container.UseContainerItem(selected.bag, selected.slot)
@@ -263,7 +329,7 @@ end
 
 local function StartSelling()
 	StopSelling()
-	if not enabled or not db.autoSell or not merchantOpen or InCombatLockdown() then
+	if not enabled or not db.autoSell or not merchantOpen or InCombatLockdown and InCombatLockdown() then
 		return
 	end
 	local context = Context()
@@ -271,18 +337,12 @@ local function StartSelling()
 		return
 	end
 	local candidates = {}
-	local containers = (type(ContainerFrameContainer) == "table"
-		and ContainerFrameContainer.ContainerFrames) or {}
-	for _, frame in ipairs(containers) do
-		if type(frame) == "table" and frame.Items then
-			for _, button in ipairs(frame.Items) do
-				local _, _, _, guid = GetIdentity(button)
-				if guid and db.marks[guid] == "junk" then
-					candidates[guid] = true
-				end
-			end
+	EachButton(function(button)
+		local _, _, _, guid = GetIdentity(button)
+		if guid and db.marks[guid] == "junk" then
+			candidates[guid] = true
 		end
-	end
+	end)
 	if not next(candidates) then
 		return
 	end
@@ -308,7 +368,7 @@ local function OnEvent(self, event)
 		StopSelling()
 	elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
 		LoadDB()
-		HookButtons()
+		Install()
 		RefreshBags()
 	else
 		RefreshBags()
@@ -323,24 +383,23 @@ for _, event in ipairs(EVENTS) do
 	pcall(driver.RegisterEvent, driver, event)
 end
 driver:SetScript("OnEvent", OnEvent)
-frames.driver = driver
 
 function UI.SetEnabled(value)
 	enabled = value and true or false
 	if not enabled then
 		StopSelling()
 		merchantOpen = false
-		for _, frame in ipairs(_G.ContainerFrameContainer and _G.ContainerFrameContainer.ContainerFrames or {}) do
-			if type(frame) == "table" and frame.Items then
-				for _, button in ipairs(frame.Items) do
-					if button.SuppleBagMarker then
-						button.SuppleBagMarker:Hide()
-					end
-				end
-			end
+		hoveredButton = nil
+		if bindingOwner then
+			ClearOverrideBindings(bindingOwner)
 		end
+		EachButton(function(button)
+			if button.SuppleBagMarker then
+				button.SuppleBagMarker:Hide()
+			end
+		end)
 	else
-		HookButtons()
+		Install()
 		RefreshBags()
 	end
 end
