@@ -1,7 +1,7 @@
 # SuppleForever
 
 A World of Warcraft: Forever add-on (Interface `16001`) that combines SuppleStonks
-and SuppleCrafter into one window and one tracker. Version 1.0.0.
+and SuppleCrafter into one window and one tracker. Version 1.1.0.
 
 Price your learned recipes at the auction house, see the profit after the 5%
 listing fee and the biggest batch your gold covers, and send a buy list to chat.
@@ -12,7 +12,7 @@ you have finished.
 
 ## Install
 
-Unzip `SuppleForever-1.0.0.zip` into your Forever client's `Interface\AddOns`
+Unzip `SuppleForever-1.1.0.zip` into your Forever client's `Interface\AddOns`
 folder so you get `AddOns\SuppleForever\SuppleForever.toc`, then `/reload` and
 tick **SuppleForever** at character select.
 

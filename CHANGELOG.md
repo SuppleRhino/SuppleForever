@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.0
+- Added the talent planner: a **Plan** button (book icon) beside **Apply** in
+  the in-game Talents menu, and `/sf plan` to open it directly.
+- Reads your class's live `C_Traits` trees for group names, icons, talent
+  icons, names, ranks, row/column positions, tier requirements and
+  prerequisites; falls back to the active config if the view loadout is
+  unavailable.
+- Left-click adds a talent's next rank in levelling order, right-click removes
+  a rank and prunes later picks that depended on it; **Undo** and **Clear**
+  revise the plan. A plan holds up to 51 points.
+- Highlights the next unlearned pick in gold in the talent tree and the Plan
+  Order list, and dims picks already learned in game as you level.
+- Saves plans per class and tree in the account-wide `SuppleTalentDB`,
+  independent of your actual learned talents.
+
 ## 1.0.0
 - First combined release of SuppleStonks and SuppleCrafter in one add-on,
   `SuppleForever` (Interface 16001).
