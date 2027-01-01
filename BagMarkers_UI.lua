@@ -3,10 +3,12 @@
 -- native icons on those slots, and auto-sell only Junk at merchants while
 -- leaving favourites and protected items alone.
 --
--- Primary trigger is a HookScript on each bag item button's OnMouseDown with
--- a short debounce, so Alt+click works regardless of Forever's modified-click
--- handling. A hover-tracked secure ALT-BUTTON1 binding is kept as a backup
--- (CTRL-BUTTON1 is Blizzard's DRESSUP modified click).
+-- Two ways to tag:
+--  1. Click one of the three small tag buttons on the backpack title bar,
+--     then click a bag item to apply that tag directly (no keybind).
+--  2. Alt+click (or Ctrl+click via /jm key ctrl) a bag item to cycle tags.
+-- Both use HookScript on the bag item buttons' mouse-down/click events,
+-- registered from container:EnumerateItems() as bags open.
 local _, root = ...
 local BagMarkers = root.BagMarkers or {}
 local Core = assert(BagMarkers.Core, "BagMarkers_Core.lua must load first")
@@ -14,6 +16,7 @@ local UI = {}
 BagMarkers.UI = UI
 
 local JUNK_GREY = { 0.25, 0.25, 0.25, 0.3 }
+local GOLD = { 1, 0.82, 0, 1 }
 local MARKER_SIZE = 14
 local REFRESH_INTERVAL = 0.15
 
@@ -26,7 +29,9 @@ local sale = nil
 local bindingOwner, cycleButton, hoveredButton, refreshTicker
 local registeredButtons = setmetatable({}, { __mode = "k" })
 local lastCycle = {}
-local CycleMark
+local pendingTag = nil
+local tagButtons = {}
+local CycleMark, RefreshBags
 
 local function ModifierHeld()
 	if not enabled or InCombatLockdown and InCombatLockdown() then
@@ -85,9 +90,9 @@ local function Containers()
 end
 UI.GetContainers = Containers
 
-local function EachButton(callback)
+local function EachButton(callback, shownOnly)
 	for _, container in ipairs(Containers()) do
-		if container:IsShown() then
+		if not shownOnly or container:IsShown() then
 			if type(container.EnumerateItems) == "function" then
 				for button in container:EnumerateItems() do
 					callback(button)
@@ -192,6 +197,44 @@ local function UpdateHoverBinding()
 	end
 end
 
+local function ApplyTag(guid, category)
+	if not guid then
+		return
+	end
+	db.marks[guid] = category
+	lastCycle[guid] = GetTime and GetTime() or 0
+	RefreshBags()
+end
+
+local function UpdateTagButtons()
+	for category, button in pairs(tagButtons) do
+		local active = pendingTag == category
+		button.border:SetColorTexture(unpack(active and GOLD or { 0.45, 0.34, 0.16, 1 }))
+		button:SetAlpha(enabled and 1 or 0.4)
+	end
+	for _, name in ipairs({ "ContainerFrame1", "ContainerFrameCombinedBags" }) do
+		local frame = _G[name]
+		if type(frame) == "table" and frame.SuppleTagButtons then
+			frame.SuppleTagButtons:SetShown(enabled)
+		end
+	end
+end
+
+local function SetPendingTag(category)
+	if category and not (category == "junk" or Core.ICONS[category]) then
+		return
+	end
+	pendingTag = category
+	UpdateTagButtons()
+	if category then
+		print("|cffffd100SuppleForever|r: Click a bag item to mark it as " .. category .. ".")
+	else
+		print("|cffffd100SuppleForever|r: Tag mode cancelled.")
+	end
+end
+UI.SetPendingTag = SetPendingTag
+UI.GetPendingTag = function() return pendingTag end
+
 local function RegisterButton(button)
 	if not button or registeredButtons[button] then
 		return
@@ -214,33 +257,48 @@ local function RegisterButton(button)
 		end
 		UpdateHoverBinding()
 	end)
-	-- Primary trigger: fires on the actual Alt/Ctrl+click on a bag slot
-	-- before Blizzard's modified-click handling can consume it.
+	-- Direct click on a bag slot: either applies the armed tag or cycles with
+	-- the Alt/Ctrl modifier.
 	button:HookScript("OnMouseDown", function(owner, mouseButton)
-		if mouseButton ~= "LeftButton" or not ModifierHeld() then
+		if mouseButton ~= "LeftButton" or not enabled then
 			return
 		end
 		local _, _, _, guid = GetIdentity(owner)
-		if guid then
+		if not guid then
+			return
+		end
+		if pendingTag then
+			local category = pendingTag
+			pendingTag = nil
+			UpdateTagButtons()
+			ApplyTag(guid, category)
+			button._supplementClearCursor = true
+		elseif ModifierHeld() then
 			CycleMark(guid)
+			button._supplementClearCursor = true
 		end
 	end)
 	-- If the click picked the stack up onto the cursor, put it back.
 	button:HookScript("OnClick", function()
-		if ModifierHeld() and GetCursorInfo and GetCursorInfo() then
-			ClearCursor()
+		if button._supplementClearCursor then
+			button._supplementClearCursor = nil
+			if GetCursorInfo and GetCursorInfo() then
+				ClearCursor()
+			end
 		end
 	end)
 end
 
-local function RefreshBags()
+RefreshBags = function()
 	if not enabled then
 		return
 	end
 	EachButton(function(button)
 		RegisterButton(button)
+	end, false)
+	EachButton(function(button)
 		UpdateButton(button)
-	end)
+	end, true)
 	UpdateHoverBinding()
 end
 UI.RefreshBags = RefreshBags
@@ -261,6 +319,80 @@ CycleMark = function(guid)
 	return nextMark
 end
 UI.CycleMark = CycleMark
+
+local TAG_SPECS = {
+	{ key = "junk", label = "Mark next item as Junk" },
+	{ key = "auction", label = "Mark next item as Auction" },
+	{ key = "crafting", label = "Mark next item as Crafting" },
+}
+
+local function CreateTagButtons()
+	for _, name in ipairs({ "ContainerFrame1", "ContainerFrameCombinedBags" }) do
+		local bagFrame = _G[name]
+		if type(bagFrame) == "table" and not bagFrame.SuppleTagButtons then
+			local holder = CreateFrame("Frame", nil, bagFrame)
+			holder:SetSize(64, 20)
+			holder:SetPoint("TOPLEFT", bagFrame, "TOPLEFT", 38, -3)
+			holder:SetFrameLevel(bagFrame:GetFrameLevel() + 31)
+			local created = {}
+			for index, spec in ipairs(TAG_SPECS) do
+				local button = CreateFrame("Button", nil, holder)
+				button:SetSize(18, 18)
+				button:SetPoint("LEFT", holder, "LEFT", (index - 1) * 21, 0)
+				local bg = button:CreateTexture(nil, "BACKGROUND")
+				bg:SetAllPoints(button)
+				bg:SetColorTexture(0.09, 0.08, 0.07, 1)
+				local border = button:CreateTexture(nil, "BORDER")
+				border:SetAllPoints(button)
+				border:SetColorTexture(0.45, 0.34, 0.16, 1)
+				if spec.key == "junk" then
+					local line = button:CreateLine(nil, "OVERLAY", nil, 2)
+					line:SetColorTexture(0.85, 0.85, 0.85, 1)
+					line:SetThickness(2)
+					line:SetStartPoint("BOTTOMLEFT", button, 3, 3)
+					line:SetEndPoint("TOPRIGHT", button, -3, -3)
+				else
+					local icon = button:CreateTexture(nil, "OVERLAY")
+					icon:SetSize(14, 14)
+					icon:SetPoint("CENTER", button, "CENTER")
+					icon:SetTexture(Core.ICONS[spec.key])
+					icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+					button.icon = icon
+				end
+				button.border = border
+				button:SetScript("OnClick", function()
+					if not enabled or InCombatLockdown and InCombatLockdown() then
+						return
+					end
+					if pendingTag == spec.key then
+						SetPendingTag(nil)
+					else
+						SetPendingTag(spec.key)
+					end
+				end)
+				button:SetScript("OnEnter", function()
+					if type(GameTooltip) == "table" then
+						GameTooltip:SetOwner(button, "ANCHOR_TOP")
+						GameTooltip:AddLine(spec.label, 1, 0.82, 0)
+						GameTooltip:AddLine("Click, then click an item in your bags.", 1, 1, 1, true)
+						GameTooltip:Show()
+					end
+				end)
+				button:SetScript("OnLeave", function()
+					if type(GameTooltip) == "table" then
+						GameTooltip:Hide()
+					end
+				end)
+				created[spec.key] = button
+				tagButtons[spec.key] = button
+			end
+			bagFrame.SuppleTagButtons = holder
+			holder.buttons = created
+		end
+	end
+	UpdateTagButtons()
+end
+UI.CreateTagButtons = CreateTagButtons
 
 local function Install()
 	if installed or InCombatLockdown and InCombatLockdown() then
@@ -285,6 +417,7 @@ local function Install()
 	end)
 	refreshTicker = C_Timer and C_Timer.NewTicker
 		and C_Timer.NewTicker(REFRESH_INTERVAL, RefreshBags)
+	CreateTagButtons()
 	RefreshBags()
 end
 
@@ -356,7 +489,7 @@ local function SellNext()
 				end
 			end
 		end
-	end)
+	end, true)
 	if selected then
 		sale.tries[selected.guid] = (sale.tries[selected.guid] or 0) + 1
 		C_Container.UseContainerItem(selected.bag, selected.slot)
@@ -381,7 +514,7 @@ local function StartSelling()
 		if guid and db.marks[guid] == "junk" then
 			candidates[guid] = true
 		end
-	end)
+	end, true)
 	if not next(candidates) then
 		return
 	end
@@ -392,6 +525,7 @@ end
 local EVENTS = {
 	"PLAYER_LOGIN",
 	"PLAYER_ENTERING_WORLD",
+	"BAG_OPEN",
 	"BAG_UPDATE",
 	"BAG_UPDATE_DELAYED",
 	"MERCHANT_SHOW",
@@ -408,8 +542,10 @@ local function OnEvent(self, event)
 	elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
 		LoadDB()
 		Install()
+		CreateTagButtons()
 		RefreshBags()
 	else
+		CreateTagButtons()
 		RefreshBags()
 	end
 	if event == "MERCHANT_SHOW" or event == "PLAYER_REGEN_ENABLED" then
@@ -429,6 +565,8 @@ function UI.SetEnabled(value)
 		StopSelling()
 		merchantOpen = false
 		hoveredButton = nil
+		pendingTag = nil
+		UpdateTagButtons()
 		if bindingOwner then
 			ClearOverrideBindings(bindingOwner)
 		end

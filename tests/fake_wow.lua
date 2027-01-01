@@ -39,6 +39,7 @@ local KNOWN_EVENTS = {
 	ITEM_DATA_LOAD_RESULT = true,
 	BAG_UPDATE_DELAYED = true,
 	BAG_UPDATE = true,
+	BAG_OPEN = true,
 	MERCHANT_SHOW = true,
 	MERCHANT_CLOSED = true,
 	PLAYER_REGEN_ENABLED = true,

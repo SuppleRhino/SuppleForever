@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0
+- Added three small tag buttons to the backpack title bar (silver strike for
+  Junk, gold coin for Auction, anvil for Crafting). Click a tag button, then
+  click a bag item to apply that tag directly with no keybind; click the armed
+  button again to cancel.
+- Bag buttons are now registered from `container:EnumerateItems()` even while
+  hidden and refreshed on `BAG_OPEN`, so click hooks attach reliably as bags open.
+
 ## 1.6.2
 - Fixed Alt/Ctrl+click marking by triggering on each bag button's
   `OnMouseDown` instead of relying on the secure `ALT-BUTTON1` override

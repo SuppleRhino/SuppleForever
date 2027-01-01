@@ -2,7 +2,7 @@
 ## Title: SuppleForever
 ## Notes: Prices crafting recipes at the auction house and tracks the materials and completion of the recipes you choose to make. Type /sf to open.
 ## Author: SuppleRhino
-## Version: 1.6.2
+## Version: 1.7.0
 ## SavedVariables: SuppleStonksDB, SuppleTalentDB, SuppleForeverSettings
 ## SavedVariablesPerCharacter: SuppleCrafterDB, SuppleBagsDB, SuppleQuickActionsDB
 

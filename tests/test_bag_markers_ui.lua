@@ -231,3 +231,39 @@ T.test("/jm key switches modifier and returns picked-up stacks after a click", f
 	T.isNil(world.cursorItem, "picked-up stack returned to its slot")
 	world.altDown = false
 end)
+
+T.test("backpack tag buttons arm direct click-to-tag without any keybind", function()
+	local world, ns = Setup(MakeBags())
+	world.keepItemsOnUse = true
+	local holder = _G.ContainerFrame1.SuppleTagButtons
+	T.isTrue(holder ~= nil, "tag buttons created on backpack title bar")
+	T.isTrue(holder.buttons.junk ~= nil)
+	T.equal(holder.buttons.auction.icon:GetTexture(), "Interface\\Icons\\inv_misc_coin_01")
+	T.equal(holder.buttons.crafting.icon:GetTexture(), "Interface\\Icons\\Trade_BlackSmithing")
+
+	local function DirectClick(bag, slot)
+		local b = Button(world, bag, slot)
+		world.now = (world.now or 0) + 1
+		b:_invoke("OnMouseDown", b, "LeftButton")
+		b:_invoke("OnClick", b, "LeftButton")
+	end
+
+	holder.buttons.auction:Click()
+	T.equal(ns.BagMarkers.UI.GetPendingTag(), "auction", "auction tag armed")
+	DirectClick(0, 1)
+	T.equal(_G.SuppleBagsDB.marks["Item-1"], "auction")
+	T.isNil(ns.BagMarkers.UI.GetPendingTag(), "tag mode ends after one item")
+	T.equal(Button(world, 0, 1).SuppleBagMarker.icon:GetTexture(),
+		"Interface\\Icons\\inv_misc_coin_01", "coin marker shown")
+
+	holder.buttons.junk:Click()
+	DirectClick(0, 2)
+	T.equal(_G.SuppleBagsDB.marks["Item-2"], "junk")
+	T.isTrue(Button(world, 0, 2).SuppleBagMarker.line:IsShown(), "junk strike shown")
+
+	holder.buttons.crafting:Click()
+	DirectClick(0, 3)
+	T.equal(_G.SuppleBagsDB.marks["Item-3"], "crafting")
+	T.equal(Button(world, 0, 3).SuppleBagMarker.icon:GetTexture(),
+		"Interface\\Icons\\Trade_BlackSmithing", "anvil marker shown")
+end)

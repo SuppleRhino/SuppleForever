@@ -1,7 +1,7 @@
 # SuppleForever
 
 A World of Warcraft: Forever add-on (Interface `16001`) that combines SuppleStonks
-and SuppleCrafter into one window and one tracker. Version 1.6.2.
+and SuppleCrafter into one window and one tracker. Version 1.7.0.
 
 Price your learned recipes at the auction house, see the profit after the 5%
 listing fee and the biggest batch your gold covers, and send a buy list to chat.
@@ -12,7 +12,7 @@ you have finished.
 
 ## Install
 
-Unzip `SuppleForever-1.6.2.zip` into your Forever client's `Interface\AddOns`
+Unzip `SuppleForever-1.7.0.zip` into your Forever client's `Interface\AddOns`
 folder so you get `AddOns\SuppleForever\SuppleForever.toc`, then `/reload` and
 tick **SuppleForever** at character select.
 
@@ -57,10 +57,13 @@ recipes, quantities, craft progress and window layout live in the per-character
    interact-key or self-cast settings. The client does not expose loot tables,
    so drop sources are recognised only when the game itself marks the unit as
    quest-related or shows a quest objective on its tooltip.
-8. **Alt+click** a bag item to cycle **unmarked > Junk > Auction > Crafting >
-   unmarked** (silver strike, gold coin and anvil markers). Junk is auto-sold
-   when you open a merchant; favourites and protected items are never sold.
-   Use `/jm key alt|ctrl`, `/jm autosell on|off` or `/jm settings`.
+8. Three small tag buttons sit on the backpack title bar: silver strike
+   (**Junk**), gold coin (**Auction**) and anvil (**Crafting**). Click one,
+   then click a bag item to tag it directly with no keybind. You can also
+   **Alt+click** (or Ctrl+click via `/jm key ctrl`) to cycle
+   **unmarked > Junk > Auction > Crafting > unmarked**. Junk is auto-sold when
+   you open a merchant; favourites and protected items are never sold. Use
+   `/jm autosell on|off` or `/jm settings`.
 9. Three independent red buttons with yellow text  -  **Reload UI** (`/reload`),
    **Sit** (`/sit`) and **Sleep** (`/sleep`)  -  can each be dragged anywhere and
    remember their own position per character. Bag windows can also be dragged
@@ -136,10 +139,10 @@ with a top-level `SuppleForever` folder and writes its SHA-256.
 Bump `SuppleForever.toc`, `README.md`, `Stonks_Core.lua` (`ns.VERSION`) and
 `CHANGELOG.md` together, commit, then build a matching zip for every iteration:
 
-- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.6.2` -> `1.6.3`).
-- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.6.2` -> `1.7.0`).
+- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.7.0` -> `1.7.1`).
+- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.7.0` -> `1.8.0`).
 - Full redo or overhaul: `(N+1).0.0` (major bump, minor and patch reset,
-  e.g. `1.6.2` -> `2.0.0`).
+  e.g. `1.7.0` -> `2.0.0`).
 
 ### New features and settings
 
