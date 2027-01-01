@@ -1,52 +1,60 @@
 -- SuppleForever - QuickActions.lua
--- A small movable bar of native red/yellow buttons for /reload, /sit and /sleep.
+-- Three independent, movable native red/yellow buttons for /reload, /sit and
+-- /sleep. Each button keeps its own position per character.
 local _, root = ...
 local UI = {}
 root.QuickActions = UI
 
-local FRAME_NAME = "SuppleQuickActionsFrame"
 local GOLD = { 1, 0.82, 0, 1 }
 local BUTTON_W, BUTTON_H = 92, 24
-local BUTTON_GAP = 6
-local BAR_W = BUTTON_W * 3 + BUTTON_GAP * 2 + 20
-local BAR_H = 50
+
+local SPECS = {
+	{ key = "reload", name = "SuppleQuickActionReloadButton", label = "Reload UI", command = "RELOAD", emote = nil, x = -380, y = -240 },
+	{ key = "sit", name = "SuppleQuickActionSitButton", label = "Sit", command = "SIT", emote = "SIT", x = -380, y = -270 },
+	{ key = "sleep", name = "SuppleQuickActionSleepButton", label = "Sleep", command = "SLEEP", emote = "SLEEP", x = -380, y = -300 },
+}
 
 local db
 local enabled = true
-local frame
+local buttons = {}
 
 local function LoadDB()
 	if type(SuppleQuickActionsDB) ~= "table" then
 		SuppleQuickActionsDB = {}
 	end
 	db = SuppleQuickActionsDB
-	if type(db.x) ~= "number" then db.x = -380 end
-	if type(db.y) ~= "number" then db.y = -280 end
+	if type(db.positions) ~= "table" then
+		db.positions = {}
+	end
 end
 LoadDB()
 UI.LoadDB = LoadDB
 UI.GetDB = function() return db end
 
-local function SavePosition()
-	if not frame then
+local function SavePosition(key, button)
+	local point, relativeTo, relativePoint, x, y = button:GetPoint(1)
+	if type(point) ~= "string" or type(x) ~= "number" or type(y) ~= "number" then
 		return
 	end
-	local point, relativeTo, relativePoint, x, y = frame:GetPoint(1)
-	if type(point) == "string" and type(x) == "number" and type(y) == "number" then
-		db.point = point
-		db.relativePoint = relativePoint or point
-		db.x = x
-		db.y = y
-	end
+	db.positions[key] = {
+		point = point,
+		relativeTo = relativeTo and relativeTo:GetName() or "UIParent",
+		relativePoint = relativePoint or point,
+		x = x,
+		y = y,
+	}
 end
 
-local function RestorePosition()
-	if not frame then
-		return
+local function RestorePosition(key, button, spec)
+	local saved = db.positions[key]
+	button:ClearAllPoints()
+	if type(saved) == "table" then
+		local parent = _G[saved.relativeTo] or UIParent
+		button:SetPoint(saved.point or "CENTER", parent, saved.relativePoint or "CENTER", saved.x, saved.y)
+	else
+		button:SetPoint("CENTER", UIParent, "CENTER", spec.x, spec.y)
 	end
-	frame:ClearAllPoints()
-	frame:SetPoint(db.point or "CENTER", UIParent, db.relativePoint or "CENTER", db.x, db.y)
-	frame:SetClampedToScreen(true)
+	button:SetClampedToScreen(true)
 end
 
 local function RunCommand(command, emote)
@@ -66,75 +74,59 @@ local function RunCommand(command, emote)
 end
 UI.RunCommand = RunCommand
 
-local function CreateBar()
-	if frame then
-		return frame
-	end
-	frame = CreateFrame("Frame", FRAME_NAME, UIParent)
-	frame:SetSize(BAR_W, BAR_H)
-	frame:EnableMouse(true)
-	frame:SetMovable(true)
-	frame:SetToplevel(true)
-	frame:SetClampedToScreen(true)
-
-	local bg = frame:CreateTexture(nil, "BACKGROUND")
-	bg:SetAllPoints(frame)
-	bg:SetColorTexture(0.055, 0.051, 0.047, 0.92)
-	local border = frame:CreateTexture(nil, "BORDER")
-	border:SetAllPoints(frame)
-	border:SetColorTexture(0.45, 0.34, 0.16, 0.85)
-	local inset = frame:CreateTexture(nil, "ARTWORK")
-	inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-	inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
-	inset:SetColorTexture(0.086, 0.078, 0.071, 1)
-
-	local handle = CreateFrame("Frame", nil, frame)
-	handle:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-	handle:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
-	handle:SetHeight(16)
-	handle:RegisterForDrag("LeftButton")
-	handle:SetScript("OnDragStart", function()
-		if not InCombatLockdown or not InCombatLockdown() then
-			frame:StartMoving()
+local function CreateButtons()
+	for _, spec in ipairs(SPECS) do
+		if buttons[spec.key] then
+			RestorePosition(spec.key, buttons[spec.key], spec)
+		else
+			local button = CreateFrame("Button", spec.name, UIParent, "UIPanelButtonTemplate")
+			button:SetSize(BUTTON_W, BUTTON_H)
+			button:SetText(spec.label)
+			local fontString = type(button.GetFontString) == "function" and button:GetFontString() or nil
+			if fontString then
+				fontString:SetTextColor(unpack(GOLD))
+			end
+			button:SetMovable(true)
+			button:EnableMouse(true)
+			button:SetToplevel(true)
+			-- Explicit mouse-down / move / mouse-up dragging: does not depend
+			-- on RegisterForDrag or OnDragStart, which did not fire in Forever.
+			button:SetScript("OnMouseDown", function(self, mouseButton)
+				if mouseButton ~= "LeftButton" or InCombatLockdown and InCombatLockdown() then
+					return
+				end
+				local x, y = GetCursorPosition()
+				self._dragStartX, self._dragStartY = x, y
+				self._dragging = false
+			end)
+			button:SetScript("OnUpdate", function(self)
+				if not self._dragStartX or self._dragging then
+					return
+				end
+				local x, y = GetCursorPosition()
+				if math.abs(x - self._dragStartX) > 3 or math.abs(y - self._dragStartY) > 3 then
+					self._dragging = true
+					self:StartMoving()
+				end
+			end)
+			button:SetScript("OnMouseUp", function(self, mouseButton)
+				if mouseButton ~= "LeftButton" then
+					return
+				end
+				if self._dragging then
+					self:StopMovingOrSizing()
+					SavePosition(spec.key, self)
+				end
+				self._dragStartX, self._dragStartY, self._dragging = nil, nil, false
+			end)
+			button:SetScript("OnClick", function()
+				RunCommand(spec.command, spec.emote)
+			end)
+			buttons[spec.key] = button
+			RestorePosition(spec.key, button, spec)
 		end
-	end)
-	handle:SetScript("OnDragStop", function()
-		frame:StopMovingOrSizing()
-		SavePosition()
-	end)
-	local strip = handle:CreateTexture(nil, "BACKGROUND")
-	strip:SetAllPoints(handle)
-	strip:SetColorTexture(0.22, 0.16, 0.08, 0.9)
-	local title = handle:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	title:SetPoint("CENTER", handle, "CENTER", 0, 0)
-	title:SetText("Quick Actions")
-	title:SetTextColor(unpack(GOLD))
-	frame.handle = handle
-
-	local specs = {
-		{ label = "Reload UI", command = "RELOAD", emote = nil },
-		{ label = "Sit", command = "SIT", emote = "SIT" },
-		{ label = "Sleep", command = "SLEEP", emote = "SLEEP" },
-	}
-	frame.buttons = {}
-	for index, spec in ipairs(specs) do
-		local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-		button:SetSize(BUTTON_W, BUTTON_H)
-		button:SetText(spec.label)
-		local fontString = type(button.GetFontString) == "function" and button:GetFontString() or nil
-		if fontString then
-			fontString:SetTextColor(unpack(GOLD))
-		end
-		button:SetPoint("BOTTOM", frame, "BOTTOM",
-			(index - 2) * (BUTTON_W + BUTTON_GAP), 6)
-		button:SetScript("OnClick", function()
-			RunCommand(spec.command, spec.emote)
-		end)
-		frame.buttons[index] = button
+		buttons[spec.key]:SetShown(enabled)
 	end
-	RestorePosition()
-	frame:SetShown(enabled)
-	return frame
 end
 
 local loader = CreateFrame("Frame")
@@ -142,23 +134,23 @@ loader:RegisterEvent("PLAYER_LOGIN")
 loader:SetScript("OnEvent", function(self, event)
 	if event == "PLAYER_LOGIN" then
 		LoadDB()
-		CreateBar()
+		CreateButtons()
 		self:UnregisterEvent("PLAYER_LOGIN")
 	end
 end)
 
-function UI.GetWidgets()
-	return frame
+function UI.GetButtons()
+	return buttons
 end
 
 function UI.SetEnabled(value)
 	enabled = value and true or false
 	if enabled then
-		CreateBar()
-		RestorePosition()
-		frame:Show()
-	elseif frame then
-		frame:Hide()
+		CreateButtons()
+	else
+		for _, button in pairs(buttons) do
+			button:Hide()
+		end
 	end
 end
 

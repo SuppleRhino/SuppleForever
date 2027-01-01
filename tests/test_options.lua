@@ -89,9 +89,10 @@ T.test("puts the three sections and checkboxes directly on the SuppleForever pag
 		"Highlights",
 		"Talent Tree",
 		"Bag markers",
+		"Bag Positioning",
 		"Quick Actions",
 	})
-	T.equal(#ui.checkboxes, 6)
+	T.equal(#ui.checkboxes, 7)
 	local labels = {}
 	for _, entry in ipairs(ui.checkboxes) do
 		T.isTrue(entry.category == ui.registered[1], "checkbox on the main category")
@@ -99,13 +100,14 @@ T.test("puts the three sections and checkboxes directly on the SuppleForever pag
 	end
 	T.deepEqual(labels, {
 		"Auction scanner", "Crafting tracker", "Quest enemy sparkles", "Talent planner",
-		"Bag item markers", "Quick action buttons",
+		"Bag item markers", "Remember bag positions", "Quick action buttons",
 	})
 	T.isTrue(ns.Options.IsEnabled("auction"))
 	T.isTrue(ns.Options.IsEnabled("tracker"))
 	T.isTrue(ns.Options.IsEnabled("sparkles"))
 	T.isTrue(ns.Options.IsEnabled("planner"))
 	T.isTrue(ns.Options.IsEnabled("bagMarkers"))
+	T.isTrue(ns.Options.IsEnabled("bagPositioning"))
 	T.isTrue(ns.Options.IsEnabled("quickActions"))
 end)
 

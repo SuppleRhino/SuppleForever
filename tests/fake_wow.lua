@@ -936,6 +936,9 @@ function Fake.New(opts)
 	_G.SetOverrideBindingClick = function() end
 	_G.RegisterStateDriver = function() end
 	_G.GetCurrentKeyBoardFocus = function() end
+	_G.GetCursorPosition = function()
+		return world.cursorX or 0, world.cursorY or 0
+	end
 	_G.ReloadUI = function()
 		world.reloaded = (world.reloaded or 0) + 1
 	end

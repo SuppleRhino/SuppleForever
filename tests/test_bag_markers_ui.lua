@@ -9,7 +9,7 @@ local FILES = {
 	"Stonks_Core.lua", "Stonks_Recipes.lua", "Stonks_Scanner.lua",
 	"Stonks_UI.lua", "Talents_Core.lua", "Talents_UI.lua",
 	"QuestSparkles_Core.lua", "QuestSparkles_UI.lua",
-	"BagMarkers_Core.lua", "BagMarkers_UI.lua",
+	"BagMarkers_Core.lua", "BagMarkers_UI.lua", "BagPositioning.lua",
 	"QuickActions.lua", "Options.lua", "Bridge.lua",
 }
 
@@ -161,6 +161,51 @@ T.test("settings toggle disables marking and selling", function()
 	byLabel["Bag item markers"].setValue(true)
 	AltClick(world, 0, 1)
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], "junk", "re-enabled")
+end)
+
+T.test("bag title handle uses explicit mouse drag and restores saved position", function()
+	local world, ns = Setup(MakeBags())
+	local frame = _G.ContainerFrame1
+	local handle = frame.SuppleBagHandle
+	T.isTrue(handle ~= nil, "drag handle created")
+	local controls = frame.SuppleBagControls
+	T.isTrue(controls ~= nil, "lock/reset controls created")
+	T.equal(controls.lock:GetText(), "Lock", "unlocked by default")
+	T.isTrue(handle:IsMouseEnabled())
+
+	world.cursorX, world.cursorY = 400, 400
+	handle:_invoke("OnMouseDown", handle, "LeftButton")
+	world.cursorX, world.cursorY = 450, 430
+	frame:SetPoint("BOTTOMRIGHT", _G.UIParent, "BOTTOMRIGHT", -40, 120)
+	handle:_invoke("OnUpdate", handle)
+	T.isTrue(frame:IsMoving(), "bag started moving on cursor move")
+	handle:_invoke("OnMouseUp", handle, "LeftButton")
+	T.isFalse(frame:IsMoving())
+	T.equal(_G.SuppleBagsDB.positions.ContainerFrame1.x, -40)
+	T.equal(_G.SuppleBagsDB.positions.ContainerFrame1.y, 120)
+
+	-- Blizzard anchor updates must not snap the bag back while dragging.
+	frame:ClearAllPoints()
+	world.cursorX, world.cursorY = 400, 400
+	handle:_invoke("OnMouseDown", handle, "LeftButton")
+	world.cursorX, world.cursorY = 460, 440
+	handle:_invoke("OnUpdate", handle)
+	Fake.FireEvent(world, "BAG_UPDATE_DELAYED")
+	local _, _, _, x, y = frame:GetPoint(1)
+	T.isTrue(x == nil, "no snap-back while dragging")
+	handle:_invoke("OnMouseUp", handle, "LeftButton")
+	Fake.FireEvent(world, "BAG_UPDATE_DELAYED")
+	local _, _, _, rx, ry = frame:GetPoint(1)
+	T.equal(rx, -40, "position restored after drag")
+	T.equal(ry, 120)
+
+	controls.lock:Click()
+	T.equal(controls.lock:GetText(), "Free", "locked")
+	T.isFalse(handle:IsMouseEnabled(), "drag disabled when locked")
+	controls.lock:Click()
+	T.equal(controls.lock:GetText(), "Lock", "unlocked again")
+	controls.reset:Click()
+	T.equal(next(_G.SuppleBagsDB.positions), nil, "reset clears saved positions")
 end)
 
 T.test("/jm key switches modifier and OnClick fallback marks when override is bypassed", function()

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.1
+- Made the three Quick Action buttons fully independent (no container frame),
+  each draggable anywhere with its own saved position.
+- Restored bag positioning using the same explicit mouse-down / cursor-move /
+  mouse-up drag mechanism, and suspended native anchor restores while dragging
+  so bags no longer snap back.
+
 ## 1.6.0
 - Added a movable **Quick Actions** bar with native red/yellow buttons for
   **Reload UI** (`/reload`), **Sit** (`/sit`) and **Sleep** (`/sleep`); its
