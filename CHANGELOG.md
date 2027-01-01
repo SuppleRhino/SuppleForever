@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2
+- Gave the planner more side margin, reserved extra room for the Plan Order
+  scrollbar buttons, and scaled the frame down on small viewports so the whole
+  window stays inside the screen bounds.
+
 ## 1.1.1
 - Highlights the next unlearned pick directly on the native Talents menu
   buttons with a gold **Next** marker, so the planner does not need to be open

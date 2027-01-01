@@ -16,7 +16,7 @@ local min = math.min
 local FRAME_NAME = "SuppleTalentPlannerFrame"
 local PLAN_BUTTON_NAME = "SuppleForeverTalentPlanButton"
 local PLAN_BUTTON_ICON = "Interface\\Icons\\INV_Misc_Book_09"
-local FRAME_W, FRAME_H = 1160, 620
+local FRAME_W, FRAME_H = 1120, 608
 local CONTENT_LEFT, CONTENT_RIGHT, CONTENT_TOP, CONTENT_BOTTOM = 16, -16, -34, 14
 local CONTENT_W = FRAME_W + CONTENT_RIGHT + CONTENT_LEFT
 local CONTENT_H = FRAME_H - math.abs(CONTENT_TOP) - CONTENT_BOTTOM
@@ -26,7 +26,9 @@ local BODY_H = CONTENT_H - TOPBAR_H - 8 - FOOTER_H - 6
 local TREE_GAP = 10
 local SIDEBAR_W = 248
 local SIDEBAR_GAP = 12
-local SCROLL_RIGHT_PAD = -36
+-- UIPanelScrollBarTemplate places an 18px up/down button 6px past the scroll
+-- frame's right edge; keep both buttons clear of the sidebar's border.
+local SCROLL_RIGHT_PAD = -46
 local TREES_W = CONTENT_W - SIDEBAR_W - SIDEBAR_GAP
 local TREE_W = floor((TREES_W - 2 * TREE_GAP) / 3)
 local NODE_SIZE = 40
@@ -557,6 +559,15 @@ local function buildFrame()
 	}
 	f:SetSize(FRAME_W, FRAME_H)
 	f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+	-- Keep the whole window inside smaller viewports without breaking layout.
+	if type(UIParent) == "table" and type(UIParent.GetWidth) == "function" then
+		local availW = UIParent:GetWidth() - 48
+		local availH = UIParent:GetHeight() - 48
+		local scale = min(1, availW / FRAME_W, availH / FRAME_H)
+		if scale < 1 and type(f.SetScale) == "function" then
+			f:SetScale(max(0.5, scale))
+		end
+	end
 	f:SetToplevel(true)
 	f:EnableMouse(true)
 	f:SetMovable(true)

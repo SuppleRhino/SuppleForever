@@ -255,16 +255,17 @@ T.test("reads live C_Traits view loadout for icons, names, ranks and positions",
 	UI.OpenPlanner()
 	local w = UI.GetWidgets()
 	T.equal(w.frame:GetName(), "SuppleTalentPlannerFrame")
-	T.equal(w.frame:GetWidth(), 1160)
-	T.equal(w.frame:GetHeight(), 620)
-	T.isTrue(w.frame:GetWidth() <= _G.UIParent:GetWidth() - 40, "frame leaves side margins")
-	T.isTrue(w.frame:GetHeight() <= _G.UIParent:GetHeight() - 40, "frame leaves top/bottom margins")
+	T.equal(w.frame:GetWidth(), 1120)
+	T.equal(w.frame:GetHeight(), 608)
+	T.isTrue(w.frame:GetWidth() <= _G.UIParent:GetWidth() - 48, "frame leaves side margins")
+	T.isTrue(w.frame:GetHeight() <= _G.UIParent:GetHeight() - 48, "frame leaves top/bottom margins")
+	T.equal(w.frame:GetScale(), 1, "no scaling needed on a normal viewport")
 	T.equal(w.frame.TitleText:GetText(), "Talent Planner")
 	T.isTrue(w.frame:IsMovable())
 	T.isTrue(ContainsLine(UISpecialFrames, "SuppleTalentPlannerFrame"), "Escape closes the planner")
 	local _, _, _, scrollX = w.sidebar.scrollFrame:GetPoint(2)
-	T.equal(scrollX, -36, "sidebar scrollbar stays inside the panel border")
-	T.equal(w.sidebar.scrollChild:GetWidth(), 200)
+	T.equal(scrollX, -46, "sidebar scrollbar buttons stay inside the panel border")
+	T.equal(w.sidebar.scrollChild:GetWidth(), 190)
 
 	local called = {}
 	for _, call in ipairs(world.talentCalls) do
@@ -319,6 +320,17 @@ T.test("reads live C_Traits view loadout for icons, names, ranks and positions",
 	T.isTrue(ContainsLine(tip, "Arms - row 1, column 1"), "tree, row and column")
 	T.isTrue(ContainsLine(tip, "A brutal strike."), "trait description")
 	T.isTrue(ContainsLine(tip, "Left-click: add next rank. Right-click: remove a rank."), "instructions")
+end)
+
+T.test("scales down on a small viewport so the frame stays inside the screen", function()
+	local world, UI = Setup()
+	_G.UIParent._width = 1000
+	_G.UIParent._height = 640
+	UI.OpenPlanner()
+	local w = UI.GetWidgets()
+	T.isTrue(w.frame:GetScale() < 1, "small viewport scales the frame")
+	T.isTrue(w.frame:GetWidth() * w.frame:GetScale() <= 1000 - 48, "scaled width fits with margins")
+	T.isTrue(w.frame:GetHeight() * w.frame:GetScale() <= 640 - 48, "scaled height fits with margins")
 end)
 
 T.suite("Talents UI: ordered planning and controls")

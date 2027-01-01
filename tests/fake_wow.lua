@@ -288,6 +288,14 @@ function methods:SetAlpha(alpha)
 	self._alpha = alpha
 end
 
+function methods:SetScale(scale)
+	self._scale = scale
+end
+
+function methods:GetScale()
+	return self._scale or 1
+end
+
 function methods:GetAlpha()
 	return self._alpha
 end
