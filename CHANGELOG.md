@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.8.5
+## 1.9.1
 - Fixed empty bag slots inheriting marks: a button whose own slot is empty no
   longer falls back to another bag, so marking one item can no longer light up
   the same column in rows whose slots are empty.

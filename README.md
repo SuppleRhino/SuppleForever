@@ -2,11 +2,11 @@
 
 A World of Warcraft: Forever add-on (Interface `16001`) that combines auction
 profit rankings, a crafting materials tracker, a talent planner, quest-target
-highlights, bag item markers and quick actions in one add-on. Version 1.8.5.
+highlights, bag item markers and quick actions in one add-on. Version 1.9.1.
 
 ## Install
 
-Unzip `SuppleForever-1.8.5.zip` into your Forever client's `Interface\AddOns`
+Unzip `SuppleForever-1.9.1.zip` into your Forever client's `Interface\AddOns`
 folder so you get `AddOns\SuppleForever\SuppleForever.toc`, then `/reload` and
 tick **SuppleForever** at character select. If you used the old SuppleStonks or
 SuppleCrafter add-ons, remove those folders so you do not get duplicate buttons.
