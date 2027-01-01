@@ -61,8 +61,8 @@ recipes, quantities, craft progress and window layout live in the per-character
    unmarked** (silver strike, gold coin and anvil markers). Junk is auto-sold
    when you open a merchant; favourites and protected items are never sold.
    Use `/jm key alt|ctrl`, `/jm autosell on|off` or `/jm settings`.
-9. Three independent red buttons with yellow text — **Reload UI** (`/reload`),
-   **Sit** (`/sit`) and **Sleep** (`/sleep`) — can each be dragged anywhere and
+9. Three independent red buttons with yellow text  -  **Reload UI** (`/reload`),
+   **Sit** (`/sit`) and **Sleep** (`/sleep`)  -  can each be dragged anywhere and
    remember their own position per character. Bag windows can also be dragged
    by their title bar with **Lock** and **Reset** controls on the main bag.
 
