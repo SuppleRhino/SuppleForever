@@ -6,7 +6,8 @@
 -- Two ways to tag:
 --  1. Click one of the three small tag buttons on the backpack title bar,
 --     then click a bag item to apply that tag directly (no keybind).
---  2. Alt+click (or Ctrl+click via /jm key ctrl) a bag item to cycle tags.
+--  2. Hover a bag item and press the mark key (default SPACE, change with
+--     /mark key <KEY>) to cycle tags.
 -- Both use HookScript on the bag item buttons' mouse-down/click events,
 -- registered from container:EnumerateItems() as bags open.
 local _, root = ...
@@ -613,8 +614,8 @@ function UI.IsEnabled()
 	return enabled
 end
 
-SLASH_SUPPLEBAGMARKERS1 = "/jm"
-SLASH_SUPPLEBAGMARKERS2 = "/junkmarker"
+SLASH_SUPPLEBAGMARKERS1 = "/mark"
+SLASH_SUPPLEBAGMARKERS2 = "/marks"
 SlashCmdList["SUPPLEBAGMARKERS"] = function(input)
 	local action = (input or ""):match("^%s*(%S*)")
 	action = (action or ""):lower()
@@ -625,7 +626,7 @@ SlashCmdList["SUPPLEBAGMARKERS"] = function(input)
 			if not db.autoSell then StopSelling() end
 			print("|cffffd100SuppleForever|r: Junk auto-sell " .. value .. ".")
 		else
-			print("|cffffd100SuppleForever|r: Usage: /jm autosell on|off")
+			print("|cffffd100SuppleForever|r: Usage: /mark autosell on|off")
 		end
 	elseif action == "key" then
 		local key = (input or ""):upper():match("KEY%s+(%S+)")
@@ -637,7 +638,7 @@ SlashCmdList["SUPPLEBAGMARKERS"] = function(input)
 			UpdateHoverBinding()
 			print("|cffffd100SuppleForever|r: Hover key: " .. key .. ".")
 		else
-			print("|cffffd100SuppleForever|r: Usage: /jm key SPACE (or CTRL-G, SHIFT-J, etc.)")
+			print("|cffffd100SuppleForever|r: Usage: /mark key SPACE (or CTRL-G, SHIFT-J, etc.)")
 		end
 	elseif action == "debug" then
 		print("|cffffd100SuppleForever|r: bag debug: NUM_CONTAINER_FRAMES=" .. tostring(NUM_CONTAINER_FRAMES)
@@ -676,7 +677,7 @@ SlashCmdList["SUPPLEBAGMARKERS"] = function(input)
 	else
 		print("|cffffd100SuppleForever|r: Hover a bag item and press " .. db.key
 			.. ", or click a backpack tag button: unmarked > Junk > Auction > Crafting > unmarked.")
-		print("|cffffd100SuppleForever|r: /jm key SPACE, /jm autosell on|off, /jm settings (auto-sell is "
+		print("|cffffd100SuppleForever|r: /mark key SPACE, /mark autosell on|off, /mark settings (auto-sell is "
 			.. (db.autoSell and "on" or "off") .. ").")
 	end
 end

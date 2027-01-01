@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.9
+- Renamed the bag-marker slash command to `/mark` (with `/marks` alias);
+  `/jm` belonged to the JunkMarker add-on this feature was inspired by.
+
 ## 1.7.8
 - Fixed marking not responding: saved settings from older builds could hold a
   bare `ALT`/`CTRL` modifier as the hover key, which `SetOverrideBindingClick`
