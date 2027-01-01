@@ -44,10 +44,12 @@ local function Hover(world, bag, slot)
 end
 
 local function AltClick(world, bag, slot)
+	local button = Button(world, bag, slot)
 	Hover(world, bag, slot)
-	local owner = _G.SuppleBagCycleButton
-	T.isTrue(owner ~= nil, "secure cycle button exists")
-	_G.SuppleBagCycleButton:_invoke("OnClick", _G.SuppleBagCycleButton, "LeftButton")
+	world.now = (world.now or 0) + 1
+	world.altDown = true
+	button:_invoke("OnMouseDown", button, "LeftButton")
+	world.altDown = false
 end
 
 local function MakeBags()
@@ -208,7 +210,7 @@ T.test("bag title handle uses explicit mouse drag and restores saved position", 
 	T.equal(next(_G.SuppleBagsDB.positions), nil, "reset clears saved positions")
 end)
 
-T.test("/jm key switches modifier and OnClick fallback marks when override is bypassed", function()
+T.test("/jm key switches modifier and returns picked-up stacks after a click", function()
 	local world, ns = Setup(MakeBags())
 	_G.SlashCmdList["SUPPLEBAGMARKERS"]("key ctrl")
 	T.equal(_G.SuppleBagsDB.key, "CTRL")
@@ -223,8 +225,9 @@ T.test("/jm key switches modifier and OnClick fallback marks when override is by
 	world.altDown = true
 	_G.SlashCmdList["SUPPLEBAGMARKERS"]("key alt")
 	local fallbackButton = Button(world, 0, 2)
+	fallbackButton:_invoke("OnMouseDown", fallbackButton, "LeftButton")
+	T.equal(_G.SuppleBagsDB.marks["Item-2"], "junk", "mouse-down marks stack")
 	fallbackButton:_invoke("OnClick", fallbackButton, "LeftButton")
-	T.equal(_G.SuppleBagsDB.marks["Item-2"], "junk", "OnClick fallback marks stack")
 	T.isNil(world.cursorItem, "picked-up stack returned to its slot")
 	world.altDown = false
 end)

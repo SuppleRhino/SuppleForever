@@ -3,9 +3,10 @@
 -- native icons on those slots, and auto-sell only Junk at merchants while
 -- leaving favourites and protected items alone.
 --
--- Uses a hover-tracked secure ALT-BUTTON1 override binding (CTRL-BUTTON1 is
--- Blizzard's DRESSUP modified click in Forever), with an OnClick fallback so
--- marking still works if a modified click reaches the item button first.
+-- Primary trigger is a HookScript on each bag item button's OnMouseDown with
+-- a short debounce, so Alt+click works regardless of Forever's modified-click
+-- handling. A hover-tracked secure ALT-BUTTON1 binding is kept as a backup
+-- (CTRL-BUTTON1 is Blizzard's DRESSUP modified click).
 local _, root = ...
 local BagMarkers = root.BagMarkers or {}
 local Core = assert(BagMarkers.Core, "BagMarkers_Core.lua must load first")
@@ -24,7 +25,18 @@ local ticker = nil
 local sale = nil
 local bindingOwner, cycleButton, hoveredButton, refreshTicker
 local registeredButtons = setmetatable({}, { __mode = "k" })
+local lastCycle = {}
 local CycleMark
+
+local function ModifierHeld()
+	if not enabled or InCombatLockdown and InCombatLockdown() then
+		return false
+	end
+	if db.key == "CTRL" then
+		return IsControlKeyDown and IsControlKeyDown() == true
+	end
+	return IsAltKeyDown and IsAltKeyDown() == true
+end
 
 local function SafeCall(fn, ...)
 	if type(fn) ~= "function" then
@@ -176,7 +188,7 @@ local function UpdateHoverBinding()
 	local _, _, _, guid = GetIdentity(hoveredButton)
 	if guid then
 		local key = db.key == "CTRL" and "CTRL-BUTTON1" or "ALT-BUTTON1"
-		SetOverrideBindingClick(bindingOwner, true, key, "SuppleBagCycleButton", "LeftButton")
+		pcall(SetOverrideBindingClick, bindingOwner, true, key, "SuppleBagCycleButton", "LeftButton")
 	end
 end
 
@@ -202,24 +214,21 @@ local function RegisterButton(button)
 		end
 		UpdateHoverBinding()
 	end)
-	-- Fallback if the modified click reaches Blizzard's item handler instead
-	-- of the secure override binding: return the picked-up stack to its slot.
-	button:HookScript("OnClick", function(owner, mouseButton)
-		if not enabled or mouseButton ~= "LeftButton"
-			or InCombatLockdown and InCombatLockdown() then
-			return
-		end
-		local modifier = db.key == "CTRL" and IsControlKeyDown and IsControlKeyDown()
-			or IsAltKeyDown and IsAltKeyDown()
-		if not modifier then
+	-- Primary trigger: fires on the actual Alt/Ctrl+click on a bag slot
+	-- before Blizzard's modified-click handling can consume it.
+	button:HookScript("OnMouseDown", function(owner, mouseButton)
+		if mouseButton ~= "LeftButton" or not ModifierHeld() then
 			return
 		end
 		local _, _, _, guid = GetIdentity(owner)
 		if guid then
 			CycleMark(guid)
-			if GetCursorInfo and GetCursorInfo() then
-				ClearCursor()
-			end
+		end
+	end)
+	-- If the click picked the stack up onto the cursor, put it back.
+	button:HookScript("OnClick", function()
+		if ModifierHeld() and GetCursorInfo and GetCursorInfo() then
+			ClearCursor()
 		end
 	end)
 end
@@ -237,6 +246,11 @@ end
 UI.RefreshBags = RefreshBags
 
 CycleMark = function(guid)
+	local now = GetTime and GetTime() or 0
+	if lastCycle[guid] and now - lastCycle[guid] < 0.04 then
+		return db.marks[guid]
+	end
+	lastCycle[guid] = now
 	local nextMark = Core.Cycle(db.marks[guid])
 	if nextMark then
 		db.marks[guid] = nextMark

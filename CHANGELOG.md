@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.2
+- Fixed Alt/Ctrl+click marking by triggering on each bag button's
+  `OnMouseDown` instead of relying on the secure `ALT-BUTTON1` override
+  binding, with a short debounce and cursor cleanup after the click.
+
 ## 1.6.1
 - Made the three Quick Action buttons fully independent (no container frame),
   each draggable anywhere with its own saved position.

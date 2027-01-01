@@ -1014,7 +1014,7 @@ function Fake.New(opts)
 		return world.opts.money or 1000000
 	end
 	_G.GetTime = function()
-		return world.now or 0
+		return world.now or os.clock()
 	end
 	_G.UnitExists = function(unit)
 		return type(unit) == "string" and world.unitInfo[unit] ~= nil
