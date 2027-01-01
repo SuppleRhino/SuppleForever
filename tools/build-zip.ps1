@@ -20,7 +20,7 @@ if ($dirty -and -not $AllowDirty) {
 }
 
 $files = @(
-	"SuppleForever.toc",
+	"SuppleForever.toc", "Icon.tga",
 	"Stonks_Engine.lua", "Crafter_Core.lua", "Crafter_UI.lua",
 	"Stonks_Core.lua", "Stonks_Recipes.lua", "Stonks_Scanner.lua",
 	"Stonks_UI.lua", "Talents_Core.lua", "Talents_UI.lua",

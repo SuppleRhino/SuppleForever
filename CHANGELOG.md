@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.3
+- Added the supplied 64x64 cog-and-sword `Icon.tga` as the add-on icon in the
+  AddOns list.
+
 ## 1.7.2
 - Fixed the bag-button enumeration that prevented bag markers from working in
   Forever: `container:EnumerateItems()` returns a table of ItemButtons, not an
