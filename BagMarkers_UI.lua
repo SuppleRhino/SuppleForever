@@ -177,18 +177,21 @@ local function GetIdentity(button)
 	if type(slot) ~= "number" or slot < 1 then
 		return nil
 	end
-	local candidates = {}
+	local candidates, seen = {}, {}
 	local function addBag(value)
 		if type(value) == "number" and value >= -2
 			and value <= (NUM_CONTAINER_FRAMES or 7)
-			and not candidates[value] then
+			and not seen[value] then
+			seen[value] = true
 			candidates[#candidates + 1] = value
-			candidates[value] = true
 		end
 	end
+	-- The bagid attribute is the only per-button truth on the combined bag
+	-- frame: GetBagID() falls back to the parent's ID, which is identical for
+	-- every pooled button and used to link whole columns together.
+	addBag(SafeCall(button.GetAttribute, button, "bagid"))
 	addBag(SafeCall(button.GetBagID, button))
 	addBag(button.bagID)
-	addBag(SafeCall(button.GetAttribute, button, "bagid"))
 	local parent = button.GetParent and SafeCall(button.GetParent, button) or nil
 	if parent then
 		addBag(SafeCall(parent.GetID, parent))

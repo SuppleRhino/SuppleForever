@@ -277,6 +277,31 @@ T.test("/jm key switches the hover binding key", function()
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], "junk", "cycling still works on the new key")
 end)
 
+T.test("same-column buttons resolve distinct keys (no column linking)", function()
+	local opts = MakeBags()
+	-- Two items in different bags, same slot index (same visual column).
+	opts.bagItems[1] = { [1] = { itemID = 2001, name = "Wool Cloth", price = 30 } }
+	opts.bagGUIDs["1:1"] = "Item-5"
+	opts.bagSlots[1] = 4
+	local world, ns = Setup(opts)
+	-- Simulate Forever's combined bag: GetBagID() falls back to the parent's
+	-- constant ID for every pooled button; only the attribute is per-button.
+	local function poison(button)
+		button.GetBagID = function() return 4 end
+		button.bagID = nil
+		button.GetAttribute = function(self, name)
+			if name == "bagid" then return button == Button(world, 0, 1) and 0 or 1 end
+		end
+	end
+	poison(Button(world, 0, 1))
+	poison(Button(world, 1, 1))
+	local _, _, _, key0 = ns.BagMarkers.UI.GetIdentity(Button(world, 0, 1))
+	local _, _, _, key1 = ns.BagMarkers.UI.GetIdentity(Button(world, 1, 1))
+	T.equal(key0, "Item-1", "bag 0 slot 1 resolves to its own item")
+	T.equal(key1, "Item-5", "same-column item in bag 1 resolves to its own item")
+	T.isTrue(key0 ~= key1, "same-column items must not share a key")
+end)
+
 T.test("identity falls back to the secure bagid attribute for combined bags", function()
 	local world, ns = Setup(MakeBags())
 	local button = Button(world, 0, 1)

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.4
+- Fixed column linking: marking one bag item also marked every item above and
+  below it. Two causes on the combined bag frame: the mark-key candidate list
+  checked `GetBagID()` (which falls back to the parent frame's ID, identical
+  for every button) before the per-button `bagid` attribute, and its dedupe
+  table clobbered the candidate list for small bag numbers. The `bagid`
+  attribute is now checked first and the dedupe set is separate.
+- Rewrote the README to cover what each feature does and how to use it;
+  internal diagnostics moved out of the public docs.
+
 ## 1.8.3
 - Fixed auto-sell stalling: the merchant context table was dropped when
   `SellNext` was restructured to wait for the merchant frame, so every sale
