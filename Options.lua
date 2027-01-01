@@ -117,7 +117,11 @@ end
 -- Applies saved toggles once all modules have loaded.
 function Options.ApplyAll()
 	for key in pairs(DEFAULTS) do
-		ApplyModule(key, Options.IsEnabled(key))
+		local ok, err = pcall(ApplyModule, key, Options.IsEnabled(key))
+		if not ok then
+			print("|cffff6a57SuppleForever|r: " .. key
+				.. " failed to initialise: " .. tostring(err))
+		end
 	end
 end
 

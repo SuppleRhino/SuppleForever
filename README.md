@@ -1,7 +1,7 @@
 # SuppleForever
 
 A World of Warcraft: Forever add-on (Interface `16001`) that combines SuppleStonks
-and SuppleCrafter into one window and one tracker. Version 1.7.5.
+and SuppleCrafter into one window and one tracker. Version 1.7.6.
 
 Price your learned recipes at the auction house, see the profit after the 5%
 listing fee and the biggest batch your gold covers, and send a buy list to chat.
@@ -12,7 +12,7 @@ you have finished.
 
 ## Install
 
-Unzip `SuppleForever-1.7.5.zip` into your Forever client's `Interface\AddOns`
+Unzip `SuppleForever-1.7.6.zip` into your Forever client's `Interface\AddOns`
 folder so you get `AddOns\SuppleForever\SuppleForever.toc`, then `/reload` and
 tick **SuppleForever** at character select.
 
@@ -140,10 +140,10 @@ with a top-level `SuppleForever` folder and writes its SHA-256.
 Bump `SuppleForever.toc`, `README.md`, `Stonks_Core.lua` (`ns.VERSION`) and
 `CHANGELOG.md` together, commit, then build a matching zip for every iteration:
 
-- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.7.5` -> `1.7.6`).
-- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.7.5` -> `1.8.0`).
+- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.7.6` -> `1.7.7`).
+- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.7.6` -> `1.8.0`).
 - Full redo or overhaul: `(N+1).0.0` (major bump, minor and patch reset,
-  e.g. `1.7.5` -> `2.0.0`).
+  e.g. `1.7.6` -> `2.0.0`).
 
 ### New features and settings
 

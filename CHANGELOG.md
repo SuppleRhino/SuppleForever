@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.6
+- Bag marking now follows JunkMarker's lifecycle exactly: secure binding,
+  cycle button and 0.15s ticker are created at PLAYER_LOGIN, not during file
+  load, where early secure setup could be blocked silently.
+- Failed feature initialisation is printed in chat, and PLAYER_LOGIN prints
+  the running version so a stale installed build cannot hide itself.
+
 ## 1.7.5
 - Restored JunkMarker's `IsShown()` guard around `EnumerateItems()` and
   protected the enumeration with `pcall`: hidden bag frames with uninitialised

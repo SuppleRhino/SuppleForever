@@ -27,6 +27,7 @@ local merchantOpen = false
 local ticker = nil
 local sale = nil
 local bindingOwner, cycleButton, hoveredButton, refreshTicker
+local loginSeen = false
 local registeredButtons = setmetatable({}, { __mode = "k" })
 local lastCycle = {}
 local pendingTag = nil
@@ -407,8 +408,10 @@ local function CreateTagButtons()
 end
 UI.CreateTagButtons = CreateTagButtons
 
-local function Install()
-	if installed or InCombatLockdown and InCombatLockdown() then
+-- JunkMarker creates its secure binding pieces at PLAYER_LOGIN, not during
+-- file load; mirror that lifecycle so early secure calls cannot fail silently.
+local function InstallSecure()
+	if not loginSeen or InCombatLockdown and InCombatLockdown() then
 		return
 	end
 	if not bindingOwner and type(RegisterStateDriver) == "function" then
@@ -436,7 +439,10 @@ local function Install()
 			UpdateHoverBinding()
 		end)
 	end
-	installed = true
+end
+
+local function Install()
+	InstallSecure()
 	CreateTagButtons()
 	RefreshBags()
 end
@@ -554,24 +560,20 @@ local EVENTS = {
 }
 
 local function OnEvent(self, event)
-	if not installed then
-		Install()
-	end
-	if event == "MERCHANT_SHOW" then
+	if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+		loginSeen = true
+		LoadDB()
+	elseif event == "MERCHANT_SHOW" then
 		merchantOpen = true
 	elseif event == "MERCHANT_CLOSED" then
 		merchantOpen = false
 		StopSelling()
-	elseif event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
-		LoadDB()
+	end
+	if not installed then
 		Install()
-		CreateTagButtons()
-		RefreshBags()
-	else
-		CreateTagButtons()
-		RefreshBags()
 	end
 	if event == "MERCHANT_SHOW" or event == "PLAYER_REGEN_ENABLED" then
+		InstallSecure()
 		StartSelling()
 	end
 end

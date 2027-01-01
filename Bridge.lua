@@ -35,6 +35,11 @@ if type(isLoaded) == "function" then
 	local checkFrame = CreateFrame("Frame")
 	checkFrame:RegisterEvent("PLAYER_LOGIN")
 	checkFrame:SetScript("OnEvent", function()
+		local version = root.Stonks and root.Stonks.VERSION
+			or (root.Talents and root.Talents.UI and "")
+		if version and version ~= "" then
+			print("|cffffd100SuppleForever|r: v" .. version .. " loaded.")
+		end
 		if isLoaded("SuppleStonks") or isLoaded("SuppleCrafter") then
 			print("|cffffd100SuppleForever|r: remove the old SuppleStonks and SuppleCrafter folders from Interface\\AddOns and /reload to avoid conflicts.")
 		end
