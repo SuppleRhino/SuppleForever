@@ -255,11 +255,16 @@ T.test("reads live C_Traits view loadout for icons, names, ranks and positions",
 	UI.OpenPlanner()
 	local w = UI.GetWidgets()
 	T.equal(w.frame:GetName(), "SuppleTalentPlannerFrame")
-	T.equal(w.frame:GetWidth(), 1224)
-	T.equal(w.frame:GetHeight(), 632)
+	T.equal(w.frame:GetWidth(), 1160)
+	T.equal(w.frame:GetHeight(), 620)
+	T.isTrue(w.frame:GetWidth() <= _G.UIParent:GetWidth() - 40, "frame leaves side margins")
+	T.isTrue(w.frame:GetHeight() <= _G.UIParent:GetHeight() - 40, "frame leaves top/bottom margins")
 	T.equal(w.frame.TitleText:GetText(), "Talent Planner")
 	T.isTrue(w.frame:IsMovable())
 	T.isTrue(ContainsLine(UISpecialFrames, "SuppleTalentPlannerFrame"), "Escape closes the planner")
+	local _, _, _, scrollX = w.sidebar.scrollFrame:GetPoint(2)
+	T.equal(scrollX, -36, "sidebar scrollbar stays inside the panel border")
+	T.equal(w.sidebar.scrollChild:GetWidth(), 200)
 
 	local called = {}
 	for _, call in ipairs(world.talentCalls) do
@@ -282,7 +287,10 @@ T.test("reads live C_Traits view loadout for icons, names, ranks and positions",
 	T.isTrue(strike ~= nil)
 	T.deepEqual(strike._clickButtons, { "LeftButtonUp", "RightButtonUp" }, "left adds, right removes")
 	T.equal(strike.icon._texture, 5001, "live spell icon")
-	T.equal(strike.rankText:GetText(), "0/3", "max rank from C_Traits")
+	T.equal(strike.icon:GetWidth(), 36, "native 36x36 icon")
+	T.equal(strike.border._atlas, "talents-node-square-gray", "native talent button border art")
+	T.equal(strike.shadow._atlas, "talents-node-square-shadow", "native talent button shadow")
+	T.equal(strike.rankText:GetText(), "", "unplanned talents show no rank badge")
 	local _, _, _, x1, y1 = strike:GetPoint(1)
 	local deflect = w.treePanels[1].buttons[102]
 	local _, _, _, x2, y2 = deflect:GetPoint(1)
@@ -292,6 +300,8 @@ T.test("reads live C_Traits view loadout for icons, names, ranks and positions",
 	local _, _, _, sx, sy = slam:GetPoint(1)
 	local shield = w.treePanels[3].buttons[301]
 	local _, _, _, shx, shy = shield:GetPoint(1)
+	T.equal(x2 - x1, 52, "tight native-style column pitch")
+	T.equal(y1 - y3, 52, "tight native-style row pitch")
 	T.isTrue(x2 > x1, "row 1 columns increase left to right")
 	T.isTrue(y1 > y3, "row 2 sits below row 1")
 	T.isTrue(sy < shy, "row 7 sits below row 1 in Protection")
@@ -512,4 +522,50 @@ T.test("works when talent data and the PlayerSpells frame are both absent", func
 	T.isTrue(UI.GetWidgets().dataErrorText:IsShown())
 	T.equal(UI.GetWidgets().nextText:GetText(), "Talent data unavailable")
 	T.equal(#world.invalidEvents, 0, "all registered events are known")
+end)
+
+T.suite("Talents UI: next pick on the native Talents window")
+
+T.test("marks the next pick on Blizzard's talent buttons without opening the planner", function()
+	local fixture = MakeFixture()
+	fixture.activeRanks[101] = 3
+	local world, UI = Setup(nil, nil, fixture)
+	T.isFalse(UI.IsOpen(), "planner stays closed")
+	T.isTrue(ContainsLine(world.secureHooks, "UpdateVisualState"), "native button visual hook installed")
+	T.isTrue(ContainsLine(world.secureHooks, "AcquireTalentButton"), "native button acquire hook installed")
+
+	local buttons = world.playerSpells.talents.nodeIDToButton
+	T.isTrue(buttons[101].SuppleNextOverlay == nil, "no overlay before planning")
+
+	for _ = 1, 3 do
+		T.isTrue(UI.AddRank(101))
+	end
+	for _ = 1, 2 do
+		T.isTrue(UI.AddRank(102))
+	end
+	T.isTrue(UI.AddRank(103))
+	T.isFalse(UI.IsOpen(), "adding to the plan does not open the planner")
+	T.isTrue(buttons[102].SuppleNextOverlay:IsShown(), "next pick highlighted on the native button")
+	T.equal(buttons[102].SuppleNextOverlay.label:GetText(), "Next")
+	T.equal(buttons[102].SuppleNextOverlay.border._atlas, "talents-node-square-yellow")
+	T.isTrue(buttons[101].SuppleNextOverlay == nil or not buttons[101].SuppleNextOverlay:IsShown(),
+		"learned pick is not highlighted")
+
+	-- A native visual refresh or button acquisition keeps the marker in place.
+	_G.TalentButtonBaseMixin.UpdateVisualState(buttons[102])
+	T.isTrue(buttons[102].SuppleNextOverlay:IsShown(), "overlay survives UpdateVisualState")
+	_G.TalentFrameBaseMixin.AcquireTalentButton(world.playerSpells.talents, { ID = 102 })
+	T.isTrue(buttons[102].SuppleNextOverlay:IsShown(), "overlay survives AcquireTalentButton")
+
+	-- Learning the two Deflection picks advances the native highlight to Rend.
+	fixture.activeRanks[102] = 2
+	Fake.FireEvent(world, "TRAIT_CONFIG_UPDATED")
+	T.isFalse(buttons[102].SuppleNextOverlay:IsShown())
+	T.isTrue(buttons[103].SuppleNextOverlay:IsShown(), "highlight advances to the new next pick")
+
+	-- Showing the Talents menu reapplies the highlight, and clearing removes it.
+	world.playerSpells.talents:_invoke("OnShow", world.playerSpells.talents)
+	T.isTrue(buttons[103].SuppleNextOverlay:IsShown())
+	T.isTrue(UI.Clear())
+	T.isFalse(buttons[103].SuppleNextOverlay:IsShown(), "clearing removes the native highlight")
 end)

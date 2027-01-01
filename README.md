@@ -45,8 +45,10 @@ recipes, quantities, craft progress and window layout live in the per-character
    right-click to remove the last planned rank of that talent, and use **Undo**
    or **Clear** to revise the plan. A plan holds at most 51 points. The next
    talent to pick is outlined in gold with a **Next** label and highlighted in
-   the **Plan Order** list; ranks you already learned in game are dimmed so the
-   highlight advances as you level. Trees, icons, names, ranks, rows, columns,
+   the **Plan Order** list; the same gold **Next** marker is shown directly on
+   the native Talents menu buttons so you do not need to open the planner while
+   levelling. Ranks you already learned in game are dimmed so the highlight
+   advances as you level. Trees, icons, names, ranks, rows, columns,
    tier requirements and prerequisites all come from the live client data, and
    plans are saved per class and tree in `SuppleTalentDB`.
 

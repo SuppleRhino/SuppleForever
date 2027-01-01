@@ -445,6 +445,10 @@ function methods:CreateTexture(name, layer)
 	return NewWidget(self._world, "Texture", name, self)
 end
 
+function methods:CreateMaskTexture(name)
+	return NewWidget(self._world, "MaskTexture", name, self)
+end
+
 function methods:CreateFontString(name, layer, template)
 	local fontString = NewWidget(self._world, "FontString", name, self, template)
 	fontString._font = template or "GameFontNormal"
@@ -553,6 +557,15 @@ end
 
 function methods:SetColorTexture(r, g, b, a)
 	self._colorTexture = { r, g, b, a or 1 }
+end
+
+function methods:SetDesaturated(desaturated)
+	self._desaturated = desaturated and true or false
+end
+
+function methods:AddMaskTexture(mask)
+	self._maskTextures = self._maskTextures or {}
+	self._maskTextures[#self._maskTextures + 1] = mask
 end
 
 function methods:SetVertexColor(r, g, b, a)
@@ -803,8 +816,8 @@ function Fake.New(opts)
 	}
 	world.tooltip = BuildTooltip()
 	world.UIParent = NewWidget(world, "Frame", "UIParent", nil)
-	world.UIParent._width = 1024
-	world.UIParent._height = 768
+	world.UIParent._width = 1280
+	world.UIParent._height = 800
 
 	-- Reset addon-visible globals from any previous world.
 	_G.SuppleCrafterFrame = nil
@@ -816,6 +829,8 @@ function Fake.New(opts)
 	_G.ProfessionsFrame = nil
 	_G.PlayerSpellsFrame = nil
 	_G.ClassTalentsFrameMixin = nil
+	_G.TalentButtonBaseMixin = nil
+	_G.TalentFrameBaseMixin = nil
 	_G.C_Traits = nil
 	_G.C_ClassTalents = nil
 	_G.C_Spell = nil
@@ -1369,6 +1384,55 @@ function Fake.InstallPlayerSpells(world, opts)
 	talents:SetScript("OnShow", function(self)
 		mixin.OnShow(self)
 	end)
+
+	-- Mirrors the native TalentFrameBaseMixin button collection so the planner
+	-- can mark the next pick directly on Blizzard's talent buttons.
+	local buttonsParent = NewWidget(world, "Frame", nil, talents)
+	talents.ButtonsParent = buttonsParent
+	talents.nodeIDToButton = {}
+	local nodeIDs = opts.nodeIDs or { 101, 102, 103, 104, 201 }
+	for index, nodeID in ipairs(nodeIDs) do
+		local button = NewWidget(world, "Button", nil, buttonsParent)
+		button:SetSize(40, 40)
+		button:SetPoint("TOPLEFT", buttonsParent, "TOPLEFT", (index - 1) * 52, -52)
+		button.nodeID = nodeID
+		button.GetNodeID = function(self)
+			return self.nodeID
+		end
+		button.Icon = button:CreateTexture(nil, "BORDER")
+		button.Icon:SetSize(36, 36)
+		button.Icon:SetPoint("CENTER", button, "CENTER")
+		button.StateBorder = button:CreateTexture(nil, "ARTWORK")
+		button.StateBorder:SetSize(46, 46)
+		button.StateBorder:SetPoint("CENTER", button, "CENTER")
+		talents.nodeIDToButton[nodeID] = button
+	end
+	talents.GetTalentButtonByNodeID = function(self, nodeID)
+		return self.nodeIDToButton[nodeID]
+	end
+	local ordered = {}
+	for nodeID in pairs(talents.nodeIDToButton) do
+		ordered[#ordered + 1] = nodeID
+	end
+	table.sort(ordered)
+	talents.EnumerateAllTalentButtons = function()
+		local index = 0
+		return function()
+			index = index + 1
+			return ordered[index] and talents.nodeIDToButton[ordered[index]] or nil
+		end
+	end
+	_G.TalentButtonBaseMixin = {
+		UpdateVisualState = function(self)
+			world.nativeVisualUpdates = (world.nativeVisualUpdates or 0) + 1
+		end,
+	}
+	_G.TalentFrameBaseMixin = {
+		AcquireTalentButton = function(self, nodeInfo)
+			world.acquireCalls = (world.acquireCalls or 0) + 1
+		end,
+	}
+
 	world.playerSpells = { frame = frame, talents = talents, mixin = mixin }
 	return world.playerSpells
 end

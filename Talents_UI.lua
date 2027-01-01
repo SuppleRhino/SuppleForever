@@ -16,7 +16,7 @@ local min = math.min
 local FRAME_NAME = "SuppleTalentPlannerFrame"
 local PLAN_BUTTON_NAME = "SuppleForeverTalentPlanButton"
 local PLAN_BUTTON_ICON = "Interface\\Icons\\INV_Misc_Book_09"
-local FRAME_W, FRAME_H = 1224, 632
+local FRAME_W, FRAME_H = 1160, 620
 local CONTENT_LEFT, CONTENT_RIGHT, CONTENT_TOP, CONTENT_BOTTOM = 16, -16, -34, 14
 local CONTENT_W = FRAME_W + CONTENT_RIGHT + CONTENT_LEFT
 local CONTENT_H = FRAME_H - math.abs(CONTENT_TOP) - CONTENT_BOTTOM
@@ -26,13 +26,23 @@ local BODY_H = CONTENT_H - TOPBAR_H - 8 - FOOTER_H - 6
 local TREE_GAP = 10
 local SIDEBAR_W = 248
 local SIDEBAR_GAP = 12
+local SCROLL_RIGHT_PAD = -36
 local TREES_W = CONTENT_W - SIDEBAR_W - SIDEBAR_GAP
 local TREE_W = floor((TREES_W - 2 * TREE_GAP) / 3)
 local NODE_SIZE = 40
-local TREE_HEADER_H = 50
+local NODE_PITCH = 52
+local TREE_HEADER_H = 46
 local ROW_H = 20
-local SCROLL_W = SIDEBAR_W - 8 - 28 - 4
+local SCROLL_W = SIDEBAR_W - 8 + SCROLL_RIGHT_PAD - 4
 local MAX_ROWS = Core.MAX_POINTS
+
+-- Native talent button art from Blizzard_SharedTalentUI/TalentButtonArt.xml.
+local ATLAS_SHADOW = "talents-node-square-shadow"
+local ATLAS_GRAY = "talents-node-square-gray"
+local ATLAS_GREEN = "talents-node-square-green"
+local ATLAS_YELLOW = "talents-node-square-yellow"
+local ATLAS_CIRCLE_BORDER = "talents-node-circle-yellow"
+local ATLAS_CIRCLE_MASK = "talents-node-circle-mask"
 
 local DEFAULT_STATUS = "Left-click a talent to add its next rank. Right-click a talent to remove a rank. Max 51 points."
 
@@ -287,6 +297,23 @@ local function SetColor(texture, color)
 	texture:SetColorTexture(unpack(color))
 end
 
+local function SetAtlas(texture, atlas)
+	local ok = pcall(texture.SetAtlas, texture, atlas, true)
+	if ok then
+		return true
+	end
+	return false
+end
+
+local function SetBorder(button, atlas, gold)
+	SetAtlas(button.border, atlas)
+	if gold then
+		button.border:SetVertexColor(1, 0.82, 0.1, 1)
+	else
+		button.border:SetVertexColor(1, 1, 1, 1)
+	end
+end
+
 local function CreateFont(parent, template, text, color, wordWrap)
 	local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontNormal")
 	if text then
@@ -397,35 +424,43 @@ local function CreateNodeButton(parent, node)
 	button:EnableMouse(true)
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 
-	local border = button:CreateTexture(nil, "BACKGROUND")
-	border:SetPoint("TOPLEFT", button, "TOPLEFT", -3, 3)
-	border:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 3, -3)
-	SetColor(border, COLOR.nodeBorderDim)
+	local shadow = button:CreateTexture(nil, "BACKGROUND")
+	shadow:SetSize(48, 48)
+	shadow:SetPoint("CENTER", button, "CENTER")
+	SetAtlas(shadow, ATLAS_SHADOW)
 
-	local bg = button:CreateTexture(nil, "BACKGROUND")
-	bg:SetAllPoints(button)
-	SetColor(bg, { 0, 0, 0, 0.75 })
-
-	local icon = button:CreateTexture(nil, "ARTWORK")
-	icon:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -2)
-	icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
+	local icon = button:CreateTexture(nil, "BORDER")
+	icon:SetSize(36, 36)
+	icon:SetPoint("CENTER", button, "CENTER")
 	icon:SetTexture(node.icon or Core.FALLBACK_ICON)
-	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+	local disabledOverlay = button:CreateTexture(nil, "BORDER", nil, 1)
+	disabledOverlay:SetSize(36, 36)
+	disabledOverlay:SetPoint("CENTER", button, "CENTER")
+	SetColor(disabledOverlay, { 0, 0, 0, 0.45 })
+	disabledOverlay:Hide()
+
+	local border = button:CreateTexture(nil, "ARTWORK")
+	border:SetSize(46, 46)
+	border:SetPoint("CENTER", button, "CENTER")
+	SetAtlas(border, ATLAS_GRAY)
 
 	local nextLabel = CreateFont(button, "GameFontNormalSmall", "Next", COLOR.gold)
-	nextLabel:SetPoint("TOP", button, "TOP", 0, -2)
+	nextLabel:SetPoint("TOP", button, "TOP", 0, -1)
 	nextLabel:SetShadowColor(0, 0, 0, 1)
 	nextLabel:SetShadowOffset(0, -1)
 	nextLabel:Hide()
 
-	local rankText = CreateFont(button, "GameFontNormalSmall", "0/" .. tostring(node.maxRank), COLOR.rankMuted)
-	rankText:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 3, -3)
+	local rankText = CreateFont(button, "SystemFont16_Shadow_ThickOutline", "", COLOR.gold)
+	rankText:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 6, 2)
 	rankText:SetJustifyH("RIGHT")
 	rankText:SetShadowColor(0, 0, 0, 1)
 	rankText:SetShadowOffset(0, -1)
 
 	button.nodeID = node.id
 	button.node = node
+	button.shadow = shadow
+	button.disabledOverlay = disabledOverlay
 	button.border = border
 	button.icon = icon
 	button.nextLabel = nextLabel
@@ -636,7 +671,7 @@ local function buildFrame()
 
 	local scrollFrame = CreateFrame("ScrollFrame", nil, sidebar, "UIPanelScrollFrameTemplate")
 	scrollFrame:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 8, -38)
-	scrollFrame:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", -28, 10)
+	scrollFrame:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", SCROLL_RIGHT_PAD, 10)
 	local scrollChild = CreateFrame("Frame", nil, scrollFrame)
 	scrollChild:SetSize(SCROLL_W, 1)
 	scrollFrame:SetScrollChild(scrollChild)
@@ -688,49 +723,58 @@ EnsureTreePanels = function()
 		panel:SetPoint("TOPLEFT", body, "TOPLEFT", (index - 1) * (TREE_W + TREE_GAP), 0)
 
 		local iconBorder = panel:CreateTexture(nil, "BACKGROUND")
-		SetColor(iconBorder, COLOR.bronze)
-		iconBorder:SetSize(38, 38)
-		iconBorder:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -8)
+		iconBorder:SetSize(46, 46)
+		iconBorder:SetPoint("CENTER", panel, "TOPLEFT", 34, -26)
+		SetAtlas(iconBorder, ATLAS_CIRCLE_BORDER)
 
 		local icon = panel:CreateTexture(nil, "ARTWORK")
 		icon:SetSize(34, 34)
-		icon:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, -10)
+		icon:SetPoint("CENTER", iconBorder, "CENTER")
 		icon:SetTexture(tree.icon or Core.FALLBACK_ICON)
-		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		if type(panel.CreateMaskTexture) == "function" then
+			local mask = panel:CreateMaskTexture()
+			mask:SetSize(34, 34)
+			mask:SetPoint("CENTER", icon, "CENTER")
+			local ok = pcall(mask.SetAtlas, mask, ATLAS_CIRCLE_MASK, true)
+			if ok and type(icon.AddMaskTexture) == "function" then
+				icon:AddMaskTexture(mask)
+			end
+		end
 
 		local nameText = CreateFont(panel, "GameFontNormal", tree.name, COLOR.gold)
-		nameText:SetPoint("TOPLEFT", panel, "TOPLEFT", 60, -12)
-		nameText:SetWidth(TREE_W - 60 - 66)
+		nameText:SetPoint("TOPLEFT", panel, "TOPLEFT", 64, -14)
+		nameText:SetWidth(TREE_W - 64 - 62)
 
 		local pointsText = CreateFont(panel, "GameFontNormal", "0/51", COLOR.muted)
-		pointsText:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -14, -14)
-		pointsText:SetWidth(58)
+		pointsText:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -14)
+		pointsText:SetWidth(52)
 		pointsText:SetJustifyH("RIGHT")
 
-		AddSeparator(panel, -TREE_HEADER_H, TREE_W - 24)
+		AddSeparator(panel, -TREE_HEADER_H, TREE_W - 20)
 
 		local maxCol, maxRow = 1, 1
 		for _, node in ipairs(tree.nodeList) do
 			if node.column > maxCol then maxCol = node.column end
 			if node.row > maxRow then maxRow = node.row end
 		end
-		local colGap = 0
+		local colPitch = NODE_PITCH
 		if maxCol > 1 then
-			colGap = min(70, floor((TREE_W - 28 - NODE_SIZE) / (maxCol - 1)))
+			colPitch = min(NODE_PITCH, floor((TREE_W - 20 - NODE_SIZE) / (maxCol - 1)))
 		end
-		local rowGap = 0
+		local rowPitch = NODE_PITCH
 		if maxRow > 1 then
-			rowGap = min(64, floor((BODY_H - TREE_HEADER_H - 8 - NODE_SIZE - 16) / (maxRow - 1)))
+			rowPitch = min(NODE_PITCH, floor((BODY_H - TREE_HEADER_H - 16 - NODE_SIZE) / (maxRow - 1)))
 		end
-		local gridW = NODE_SIZE + (maxCol - 1) * colGap
+		local gridW = NODE_SIZE + (maxCol - 1) * colPitch
+		local gridH = NODE_SIZE + (maxRow - 1) * rowPitch
 		local startX = max(8, floor((TREE_W - gridW) / 2))
-		local startY = TREE_HEADER_H + 8
+		local startY = TREE_HEADER_H + 8 + max(0, floor((BODY_H - TREE_HEADER_H - 8 - gridH) / 2))
 
 		local buttons = {}
 		for _, node in ipairs(tree.nodeList) do
 			local button = CreateNodeButton(panel, node)
-			local x = startX + (node.column - 1) * colGap
-			local y = -(startY + (node.row - 1) * rowGap)
+			local x = startX + (node.column - 1) * colPitch
+			local y = -(startY + (node.row - 1) * rowPitch)
 			button:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
 			buttons[node.id] = button
 		end
@@ -862,15 +906,19 @@ local function UpdateNodes(total, nodeCounts, nextPick)
 				button.learnedRank = learned
 				button.isNext = isNext
 				button.canAdd = canAdd
-				button.rankText:SetText(planned .. "/" .. tostring(node.maxRank))
+				button.rankText:SetText(planned > 0 and (planned .. "/" .. tostring(node.maxRank)) or "")
 				if isNext then
-					SetColor(button.border, COLOR.nodeNext)
+					SetBorder(button, ATLAS_YELLOW, true)
 					button.icon:SetAlpha(1)
+					pcall(button.icon.SetDesaturated, button.icon, false)
+					button.disabledOverlay:Hide()
 					button.rankText:SetTextColor(unpack(COLOR.gold))
 					button.nextLabel:Show()
 				elseif planned > 0 then
-					SetColor(button.border, COLOR.nodePlanned)
+					SetBorder(button, ATLAS_GREEN, false)
 					button.icon:SetAlpha(1)
+					pcall(button.icon.SetDesaturated, button.icon, false)
+					button.disabledOverlay:Hide()
 					if learned >= planned then
 						button.rankText:SetTextColor(unpack(COLOR.softGreen))
 					else
@@ -878,13 +926,17 @@ local function UpdateNodes(total, nodeCounts, nextPick)
 					end
 					button.nextLabel:Hide()
 				elseif canAdd then
-					SetColor(button.border, COLOR.nodeBorder)
+					SetBorder(button, ATLAS_GRAY, false)
 					button.icon:SetAlpha(1)
+					pcall(button.icon.SetDesaturated, button.icon, false)
+					button.disabledOverlay:Hide()
 					button.rankText:SetTextColor(unpack(COLOR.rankMuted))
 					button.nextLabel:Hide()
 				else
-					SetColor(button.border, COLOR.nodeBorderDim)
-					button.icon:SetAlpha(0.4)
+					SetBorder(button, ATLAS_GRAY, false)
+					button.icon:SetAlpha(0.7)
+					pcall(button.icon.SetDesaturated, button.icon, true)
+					button.disabledOverlay:Show()
 					button.rankText:SetTextColor(unpack(COLOR.rankMuted))
 					button.nextLabel:Hide()
 				end
@@ -983,7 +1035,10 @@ function UI.AddRank(nodeID)
 	state.nextPick = Core.NextPick(state.plan, state.learned)
 	state.status = nil
 	state.statusError = false
-	UpdateUI()
+	if widgets and widgets.frame then
+		UpdateUI()
+	end
+	UI.SyncTalentWindow()
 	return true
 end
 
@@ -999,7 +1054,10 @@ function UI.RemoveRank(nodeID)
 	end
 	SavePlan()
 	state.nextPick = Core.NextPick(state.plan, state.learned)
-	UpdateUI()
+	if widgets and widgets.frame then
+		UpdateUI()
+	end
+	UI.SyncTalentWindow()
 	if dropped and dropped > 0 then
 		SetStatus(("Removed a rank of %s and %d later pick%s that depended on it."):format(
 			name, dropped, dropped == 1 and "" or "s"), false)
@@ -1020,7 +1078,10 @@ function UI.Undo()
 	end
 	SavePlan()
 	state.nextPick = Core.NextPick(state.plan, state.learned)
-	UpdateUI()
+	if widgets and widgets.frame then
+		UpdateUI()
+	end
+	UI.SyncTalentWindow()
 	SetStatus(("Undid %s."):format(NodeName(nodeID)), false)
 	return true
 end
@@ -1033,7 +1094,10 @@ function UI.Clear()
 	local cleared = Core.ClearPlan(state.plan)
 	SavePlan()
 	state.nextPick = nil
-	UpdateUI()
+	if widgets and widgets.frame then
+		UpdateUI()
+	end
+	UI.SyncTalentWindow()
 	SetStatus(("Cleared %d planned point%s."):format(cleared, cleared == 1 and "" or "s"), false)
 	return true
 end
@@ -1051,6 +1115,7 @@ function UI.Refresh(forceRebuild)
 			if widgets and widgets.frame then
 				UpdateUI()
 			end
+			UI.SyncTalentWindow()
 			return false
 		end
 		state.model = model
@@ -1069,6 +1134,7 @@ function UI.Refresh(forceRebuild)
 	if widgets and widgets.frame then
 		UpdateUI()
 	end
+	UI.SyncTalentWindow()
 	return true
 end
 
@@ -1111,6 +1177,148 @@ function UI.GetState()
 end
 
 --------------------------------------------------------------------------------
+-- Highlight the next pick directly on Blizzard's native Talent buttons
+--------------------------------------------------------------------------------
+
+local nativeOverlays = setmetatable({}, { __mode = "k" })
+
+local function ButtonNodeID(button)
+	if type(button) ~= "table" then
+		return nil
+	end
+	if type(button.GetNodeID) == "function" then
+		local ok, id = pcall(button.GetNodeID, button)
+		if ok and id then
+			return tonumber(id)
+		end
+	end
+	return tonumber(button.nodeID)
+end
+
+local function EnsureNativeOverlay(button)
+	local overlay = nativeOverlays[button]
+	if overlay then
+		return overlay
+	end
+	local ok, marker = pcall(CreateFrame, "Frame", nil, button)
+	if not ok or type(marker) ~= "table" then
+		return nil
+	end
+	marker:SetSize(button:GetWidth(), button:GetHeight())
+	marker:SetPoint("CENTER", button, "CENTER")
+	marker:EnableMouse(false)
+
+	local border = marker:CreateTexture(nil, "OVERLAY")
+	border:SetSize(46, 46)
+	border:SetPoint("CENTER", marker, "CENTER")
+	SetAtlas(border, ATLAS_YELLOW)
+	border:SetVertexColor(1, 0.82, 0.1, 1)
+
+	local label = CreateFont(marker, "GameFontNormalSmall", "Next", COLOR.gold)
+	label:SetPoint("TOP", marker, "TOP", 0, -1)
+	label:SetShadowColor(0, 0, 0, 1)
+	label:SetShadowOffset(0, -1)
+	marker.label = label
+	marker.border = border
+	marker:Hide()
+	overlay = { frame = marker, border = border, label = label }
+	nativeOverlays[button] = overlay
+	button.SuppleNextOverlay = marker
+	return overlay
+end
+
+local function DecorateNativeButton(button, isNext)
+	if type(button) ~= "table" then
+		return
+	end
+	if isNext then
+		local overlay = EnsureNativeOverlay(button)
+		if overlay then
+			overlay.frame:SetSize(button:GetWidth(), button:GetHeight())
+			overlay.frame:Show()
+		end
+	else
+		local overlay = nativeOverlays[button]
+		if overlay then
+			overlay.frame:Hide()
+		end
+	end
+end
+
+local function NativeTalentButtons(talentsFrame)
+	local list = {}
+	if type(talentsFrame) ~= "table" then
+		return list
+	end
+	if type(talentsFrame.EnumerateAllTalentButtons) == "function" then
+		local ok, iterator, iterState, initial = pcall(function()
+			return talentsFrame:EnumerateAllTalentButtons()
+		end)
+		if ok and type(iterator) == "function" then
+			for button in iterator, iterState, initial do
+				if type(button) == "table" then
+					list[#list + 1] = button
+				end
+			end
+			return list
+		end
+	end
+	if type(talentsFrame.nodeIDToButton) == "table" then
+		for _, button in pairs(talentsFrame.nodeIDToButton) do
+			list[#list + 1] = button
+		end
+	end
+	return list
+end
+
+function UI.SyncTalentWindow()
+	local talentsFrame = type(PlayerSpellsFrame) == "table" and PlayerSpellsFrame.TalentsFrame or nil
+	if not talentsFrame then
+		return
+	end
+	local nextID = state.nextPick and state.nextPick.nodeID or nil
+	for _, button in ipairs(NativeTalentButtons(talentsFrame)) do
+		DecorateNativeButton(button, nextID ~= nil and ButtonNodeID(button) == nextID)
+	end
+	-- Some buttons may be acquired lazily outside the active iterator.
+	if nextID and type(talentsFrame.GetTalentButtonByNodeID) == "function" then
+		local ok, button = pcall(talentsFrame.GetTalentButtonByNodeID, talentsFrame, nextID)
+		DecorateNativeButton(button, button ~= nil)
+	end
+end
+
+local hookedNativeButtons = false
+local function HookNativeTalentButtons()
+	if hookedNativeButtons or type(hooksecurefunc) ~= "function" then
+		return
+	end
+	local buttonMixin = TalentButtonBaseMixin
+	if type(buttonMixin) ~= "table" or type(buttonMixin.UpdateVisualState) ~= "function" then
+		return
+	end
+	hookedNativeButtons = true
+	hooksecurefunc(buttonMixin, "UpdateVisualState", function(button)
+		local nextID = state.nextPick and state.nextPick.nodeID
+		if nextID ~= nil and ButtonNodeID(button) == nextID then
+			DecorateNativeButton(button, true)
+		else
+			DecorateNativeButton(button, false)
+		end
+	end)
+	local frameMixin = TalentFrameBaseMixin
+	if type(frameMixin) == "table" and type(frameMixin.AcquireTalentButton) == "function" then
+		hooksecurefunc(frameMixin, "AcquireTalentButton", function(frame, nodeInfo)
+			local id = nodeInfo and nodeInfo.ID
+			if id and type(frame.GetTalentButtonByNodeID) == "function" then
+				local ok, button = pcall(frame.GetTalentButtonByNodeID, frame, id)
+				DecorateNativeButton(button, state.nextPick ~= nil and state.nextPick.nodeID == id)
+			end
+		end)
+	end
+end
+UI.HookNativeTalentButtons = HookNativeTalentButtons
+
+--------------------------------------------------------------------------------
 -- Plan button in the Talents menu
 --------------------------------------------------------------------------------
 
@@ -1141,9 +1349,11 @@ local function HookTalentsFrameShow()
 		return
 	end
 	hookedTalentsMixin = true
+	HookNativeTalentButtons()
 	hooksecurefunc(mixin, "OnShow", function(self)
 		UI.AttachPlanButton(self)
 		UpdatePlanButtonVisibility(self)
+		UI.SyncTalentWindow()
 	end)
 end
 
@@ -1155,7 +1365,9 @@ function UI.AttachPlanButton(talentsFrame)
 	if not frame then
 		return nil
 	end
+	HookNativeTalentButtons()
 	if frame.SupplePlanButton then
+		UI.SyncTalentWindow()
 		return frame.SupplePlanButton
 	end
 	local button = CreateFrame("Button", PLAN_BUTTON_NAME, frame, "UIPanelButtonTemplate")
@@ -1200,6 +1412,7 @@ function UI.AttachPlanButton(talentsFrame)
 
 	frame.SupplePlanButton = button
 	UpdatePlanButtonVisibility(frame)
+	UI.SyncTalentWindow()
 	return button
 end
 
@@ -1229,24 +1442,22 @@ end
 local function OnEvent(self, event, arg1)
 	if event == "ADDON_LOADED" then
 		if arg1 == "Blizzard_PlayerSpells" then
+			HookNativeTalentButtons()
 			UI.AttachPlanButton()
 			HookTalentsFrameShow()
+			UI.Refresh(false)
 		end
 	elseif event == "PLAYER_LOGIN" then
+		HookNativeTalentButtons()
 		UI.AttachPlanButton()
 		HookTalentsFrameShow()
+		UI.Refresh(false)
 	elseif event == "PLAYER_ENTERING_WORLD" then
-		if UI.IsOpen() then
-			UI.Refresh(false)
-		end
+		UI.Refresh(false)
 	elseif event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "PLAYER_SPECIALIZATION_CHANGED" or event == "PLAYER_LEVEL_UP" then
-		if UI.IsOpen() then
-			UI.Refresh(true)
-		end
+		UI.Refresh(true)
 	elseif event == "TRAIT_CONFIG_UPDATED" or event == "TRAIT_TREE_CHANGED" or event == "PLAYER_TALENT_UPDATE" then
-		if UI.IsOpen() then
-			UI.Refresh(false)
-		end
+		UI.Refresh(false)
 	end
 end
 

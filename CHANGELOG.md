@@ -11,7 +11,11 @@
   a rank and prunes later picks that depended on it; **Undo** and **Clear**
   revise the plan. A plan holds up to 51 points.
 - Highlights the next unlearned pick in gold in the talent tree and the Plan
-  Order list, and dims picks already learned in game as you level.
+  Order list, and dims picks already learned in game as you level. The same
+  gold **Next** marker appears on the native Talents menu buttons, so the next
+  talent is visible without opening the planner.
+- Planner talent buttons use Blizzard's native talent button art and a compact
+  layout with margins that stay inside the window.
 - Saves plans per class and tree in the account-wide `SuppleTalentDB`,
   independent of your actual learned talents.
 
