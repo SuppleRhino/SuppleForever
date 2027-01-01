@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+- Added a **Craft** button to each recipe in the tracker. It opens the
+  Professions window directly to that recipe using Blizzard's
+  `ProfessionsUtil.OpenProfessionFrameToRecipe`, with an `OpenTradeSkill` plus
+  `SelectRecipe` fallback, so you can start crafting without searching the
+  recipe list.
+
 ## 1.1.4
 - Changed the **Next** highlight to blue (blue-tinted native frame, blue glow
   and blue label) in both the planner and the native Talents menu so it no

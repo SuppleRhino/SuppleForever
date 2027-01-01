@@ -1,7 +1,7 @@
 # SuppleForever
 
 A World of Warcraft: Forever add-on (Interface `16001`) that combines SuppleStonks
-and SuppleCrafter into one window and one tracker. Version 1.1.4.
+and SuppleCrafter into one window and one tracker. Version 1.2.0.
 
 Price your learned recipes at the auction house, see the profit after the 5%
 listing fee and the biggest batch your gold covers, and send a buy list to chat.
@@ -12,7 +12,7 @@ you have finished.
 
 ## Install
 
-Unzip `SuppleForever-1.1.4.zip` into your Forever client's `Interface\AddOns`
+Unzip `SuppleForever-1.2.0.zip` into your Forever client's `Interface\AddOns`
 folder so you get `AddOns\SuppleForever\SuppleForever.toc`, then `/reload` and
 tick **SuppleForever** at character select.
 
@@ -56,9 +56,10 @@ The tracker lists each material with `Bag / Bank` owned and **Need** remaining,
 plus the number still missing in red or a green check when covered. Craft
 progress uses the same bag-and-bank check on the output item: a `2/5` badge or
 green **Done** shows how many crafts you have completed, material totals shrink
-to the crafts left, and clicking the badge resets progress. Remove a recipe with
-the red `x` on the left of its icon, collapse or clear the list, lock, drag and
-resize the window. The close button hides it; `/sc` or `/sf list` shows it again.
+to the crafts left, and clicking the badge resets progress. Press **Craft** on a
+recipe to open the Professions window directly to that recipe and start
+crafting. Remove a recipe with the red `x` on the left of its icon, collapse or
+clear the list, lock, drag and resize the window. The close button hides it; `/sc` or `/sf list` shows it again.
 
 Slash commands: `/sf` opens or closes the main window, `/sf scan` starts an
 auction scan, `/sf plan` opens the talent planner, `/sf list` and `/sc` toggle
@@ -113,7 +114,7 @@ with a top-level `SuppleForever` folder and writes its SHA-256.
 Bump `SuppleForever.toc`, `README.md`, `Stonks_Core.lua` (`ns.VERSION`) and
 `CHANGELOG.md` together, commit, then build a matching zip for every iteration:
 
-- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.1.4` -> `1.1.5`).
-- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.1.4` -> `1.2.0`).
+- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.2.0` -> `1.2.1`).
+- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.2.0` -> `1.3.0`).
 - Full redo or overhaul: `(N+1).0.0` (major bump, minor and patch reset,
-  e.g. `1.1.4` -> `2.0.0`).
+  e.g. `1.2.0` -> `2.0.0`).

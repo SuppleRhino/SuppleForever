@@ -494,9 +494,9 @@ T.test("clicking Add tracks the recipe, shows the tracker, plays the sound and f
 	T.isFalse(row.check:IsShown())
 
 	-- Layout: 26 header + 2 gap + 21 material + 4 bottom padding.
-	T.equal(block:GetHeight(), 53)
+	T.equal(block:GetHeight(), 77)
 	T.equal(block._width, 282)
-	T.equal(w.content:GetHeight(), 53)
+	T.equal(w.content:GetHeight(), 77)
 	T.equal(w.content._width, 282)
 	local point, relativeTo, relativePoint, x, y = block:GetPoint(1)
 	T.equal(point, "TOPLEFT")
@@ -551,14 +551,14 @@ T.test("multiple recipes stack in order, share pooled blocks and total materials
 	T.isTrue(blocks[2].divider:IsShown())
 	T.equal(blocks[2].divider:GetHeight(), 1)
 	T.deepEqual(blocks[2].divider._colorTexture, { 0.78, 0.64, 0.29, 0.16 })
-	T.equal(blocks[1]:GetHeight(), 53)
-	T.equal(blocks[2]:GetHeight(), 74)
-	T.equal(w.content:GetHeight(), 127)
+	T.equal(blocks[1]:GetHeight(), 77)
+	T.equal(blocks[2]:GetHeight(), 98)
+	T.equal(w.content:GetHeight(), 175)
 	local point, relativeTo, relativePoint, x, y = blocks[2]:GetPoint(1)
 	T.equal(point, "TOPLEFT")
 	T.isTrue(relativeTo == w.content)
 	T.equal(x, 0)
-	T.equal(y, -53)
+	T.equal(y, -77)
 
 	-- Recipe 100: copper bag 3 / bank 0, needed 2 -> ready.
 	local copperA = blocks[1].mats[1]
@@ -858,7 +858,7 @@ T.test("crafting the output reduces remaining materials and shows Done", functio
 	T.equal(db.recipes[1].crafted, 5)
 	T.equal(block.progressBtn.text:GetText(), "Done")
 	T.isFalse(block.mats[1]:IsShown())
-	T.equal(block:GetHeight(), 28)
+	T.equal(block:GetHeight(), 52)
 	T.equal(w.summary:GetText(), "1 recipe " .. DOT .. " all done")
 	T.deepEqual(w.summary._textColor, { 0.435, 0.886, 0.369, 1 })
 
@@ -868,7 +868,7 @@ T.test("crafting the output reduces remaining materials and shows Done", functio
 	T.equal(db.recipes[1].lastOutputCount, 3)
 	T.isTrue(block.mats[1]:IsShown())
 	T.equal(block.mats[1].need:GetText(), "5")
-	T.equal(block:GetHeight(), 53)
+	T.equal(block:GetHeight(), 77)
 end)
 
 --------------------------------------------------------------------------------
@@ -898,7 +898,7 @@ T.test("remove drops one recipe instantly and Clear list asks for confirmation",
 	T.equal(blocks[1].mats[2].name:GetText(), "Linen Cloth")
 	T.isTrue(blocks[1]:IsShown())
 	T.isFalse(blocks[2]:IsShown())
-	T.equal(w.content:GetHeight(), 74)
+	T.equal(w.content:GetHeight(), 98)
 	T.equal(w.summary:GetText(), "1 recipe " .. DOT .. " 0/2 materials ready")
 
 	-- Clear list opens the confirmation popup and does not clear yet.
@@ -946,7 +946,7 @@ T.test("collapsing a recipe hides its materials, plays a sound and reflows the l
 	AddRecipe(world, 200)
 	local db = UI.GetDB()
 	local block = Block(UI, 1)
-	T.equal(block:GetHeight(), 74)
+	T.equal(block:GetHeight(), 98)
 	T.isTrue(block.mats[1]:IsShown())
 	T.isTrue(block.mats[2]:IsShown())
 
@@ -955,8 +955,8 @@ T.test("collapsing a recipe hides its materials, plays a sound and reflows the l
 	T.equal(db.recipes[1].collapsed, true)
 	T.isFalse(block.mats[1]:IsShown())
 	T.isFalse(block.mats[2]:IsShown())
-	T.equal(block:GetHeight(), 28)
-	T.equal(w.content:GetHeight(), 28)
+	T.equal(block:GetHeight(), 52)
+	T.equal(w.content:GetHeight(), 52)
 	T.equal(block.collapseBtn.icon._atlas, "common-icon-plus")
 	T.equal(#world.sounds, sounds + 1)
 	T.equal(world.sounds[#world.sounds], 856)
@@ -964,32 +964,32 @@ T.test("collapsing a recipe hides its materials, plays a sound and reflows the l
 	-- A second recipe stacks below the collapsed first one.
 	AddRecipe(world, 100)
 	local blocks = UI.GetRecipeBlocks()
-	T.equal(blocks[1]:GetHeight(), 28)
-	T.equal(blocks[2]:GetHeight(), 53)
+	T.equal(blocks[1]:GetHeight(), 52)
+	T.equal(blocks[2]:GetHeight(), 77)
 	local point, relativeTo, relativePoint, x, y = blocks[2]:GetPoint(1)
 	T.equal(point, "TOPLEFT")
 	T.isTrue(relativeTo == w.content)
 	T.equal(x, 0)
-	T.equal(y, -28)
-	T.equal(w.content:GetHeight(), 28 + 53)
+	T.equal(y, -52)
+	T.equal(w.content:GetHeight(), 52 + 77)
 	T.equal(blocks[1].collapseBtn.icon._atlas, "common-icon-plus")
 	T.equal(blocks[2].collapseBtn.icon._atlas, "common-icon-minus")
 
 	-- Collapse the second one too.
 	blocks[2].collapseBtn:Click()
 	T.equal(UI.GetDB().recipes[2].collapsed, true)
-	T.equal(w.content:GetHeight(), 56)
+	T.equal(w.content:GetHeight(), 104)
 
 	-- Expand the first one again; the second moves down.
 	blocks[1].collapseBtn:Click()
 	T.equal(UI.GetDB().recipes[1].collapsed, false)
-	T.equal(blocks[1]:GetHeight(), 74)
+	T.equal(blocks[1]:GetHeight(), 98)
 	T.isTrue(blocks[1].mats[1]:IsShown())
 	T.isTrue(blocks[1].mats[2]:IsShown())
 	local _, _, _, x2, y2 = blocks[2]:GetPoint(1)
 	T.equal(x2, 0)
-	T.equal(y2, -74)
-	T.equal(w.content:GetHeight(), 74 + 28)
+	T.equal(y2, -98)
+	T.equal(w.content:GetHeight(), 98 + 52)
 end)
 
 --------------------------------------------------------------------------------
@@ -1461,7 +1461,7 @@ T.test("recipes, quantities, collapse, lock, position and size survive a reload"
 	T.equal(blocks2[1].mats[1].need:GetText(), "2")
 	T.equal(blocks2[2].mats[2].need:GetText(), "8")
 	-- Collapsed height: (26 + 2 + 21 + 4) + (26 + 2) = 81.
-	T.equal(w2.content:GetHeight(), 53 + 28)
+	T.equal(w2.content:GetHeight(), 77 + 52)
 end)
 
 T.test("a hidden tracker stays hidden across reload until /sc or an add", function()
@@ -1669,4 +1669,50 @@ T.test("programmatic SetText fires OnTextChanged with userInput false", function
 	box:SetText(nil)
 	T.equal(#seen, 2)
 	T.equal(seen[2].text, "")
+end)
+
+--------------------------------------------------------------------------------
+-- Craft button in the tracker
+--------------------------------------------------------------------------------
+
+T.suite("UI smoke: Craft button")
+
+T.test("Craft opens the native Professions window on that recipe", function()
+	local world, UI = Setup({ schematics = MakeSchematics() })
+	AddRecipe(world, 100)
+	local block = Block(UI, 1)
+	T.isTrue(block.craftBtn ~= nil, "Craft button exists")
+	T.equal(block.craftBtn:GetText(), "Craft")
+	T.equal(block.craftBtn._template, "UIPanelButtonTemplate")
+	T.isTrue(block.craftBtn:IsShown())
+	local tip = TooltipFor(world, block.craftBtn)
+	local found = false
+	for _, line in ipairs(tip.lines) do
+		if line.text:find("Open this recipe in the Professions window to craft it", 1, true) then
+			found = true
+		end
+	end
+	T.isTrue(found, "Craft button tooltip")
+	block.craftBtn:Click()
+	T.deepEqual(world.openProfessionCalls, { 100 })
+	T.equal(world.openedRecipeID, 100)
+	T.equal(world.lastSelectedRecipe, 100, "CraftingPage selected the recipe")
+end)
+
+T.test("Craft falls back to OpenTradeSkill and SelectRecipe", function()
+	local world, UI = Setup({
+		schematics = MakeSchematics(), tradeSkillSchematics = MakeSchematics(),
+		noProfessionsUtil = true,
+	})
+	AddRecipe(world, 100)
+	Block(UI, 1).craftBtn:Click()
+	T.deepEqual(world.openTradeSkillCalls, { 197 })
+	T.equal(world.lastSelectedRecipe, 100)
+end)
+
+T.test("Craft reports failure when the recipe cannot be opened", function()
+	local world, UI = Setup({ schematics = MakeSchematics(), openRecipeFails = true, unknownRecipe = true })
+	AddRecipe(world, 100)
+	Block(UI, 1).craftBtn:Click()
+	T.contains(LastPrint(world), "Could not open this recipe in Professions.")
 end)

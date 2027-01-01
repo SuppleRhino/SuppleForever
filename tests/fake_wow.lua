@@ -822,6 +822,8 @@ function Fake.New(opts)
 		nameLookups = 0,
 		iconLookups = 0,
 		secureHooks = {},
+		openProfessionCalls = {},
+		openTradeSkillCalls = {},
 		lastPopup = nil,
 		popupsShown = 0,
 		triggered = {},
@@ -971,10 +973,34 @@ function Fake.New(opts)
 	if not opts.noProfessionsUtil then
 		_G.ProfessionsUtil = {
 			GetRecipeSchematic = GetSchematic(world.schematics, world.schematicCalls),
+			OpenProfessionFrameToRecipe = function(recipeID)
+				world.openProfessionCalls[#world.openProfessionCalls + 1] = recipeID
+				if world.opts.openRecipeFails then
+					return false
+				end
+				world.openedRecipeID = recipeID
+				if type(_G.ProfessionsFrame) == "table" and _G.ProfessionsFrame.CraftingPage then
+					_G.ProfessionsFrame.CraftingPage:SelectRecipe(recipeID)
+				end
+				return true
+			end,
 		}
 	end
 	_G.C_TradeSkillUI = {
 		GetRecipeSchematic = GetSchematic(world.tradeSkillSchematics, world.tradeSkillSchematicCalls),
+		GetTradeSkillLineForRecipe = function(recipeID)
+			if world.opts.unknownRecipe then
+				return nil
+			end
+			return world.opts.tradeSkillLineForRecipe or 197
+		end,
+		OpenTradeSkill = function(skillLineID)
+			world.openTradeSkillCalls[#world.openTradeSkillCalls + 1] = skillLineID
+			return not world.opts.openTradeSkillFails
+		end,
+		GetRecipeInfo = function(recipeID)
+			return { recipeID = recipeID }
+		end,
 	}
 
 	local registry = { callbacks = {} }
@@ -1059,8 +1085,8 @@ function Fake.InstallProfessions(world, opts)
 	end
 	form.recipeInfo = nil
 
-	page.SelectRecipe = function(self, recipeID)
-		world.lastSelectedRecipe = recipeID
+	page.SelectRecipe = function(self, recipeInfo)
+		world.lastSelectedRecipe = type(recipeInfo) == "table" and recipeInfo.recipeID or recipeInfo
 	end
 	page.Refresh = function()
 		world.pageRefreshes = (world.pageRefreshes or 0) + 1

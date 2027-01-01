@@ -40,6 +40,9 @@ local HEADER_H = 26
 local MAT_H = 21
 local MAT_LEFT = 22
 local MATS_BOTTOM = 4
+local CRAFT_ROW_H = 24
+local CRAFT_BTN_W = 64
+local CRAFT_BTN_H = 20
 local BLOCK_GAP = 2
 
 local LEFT_COL_W = 44
@@ -549,6 +552,20 @@ local function CreateRecipeBlock(parent)
 	progressBtn:Hide()
 	block.progressBtn = progressBtn
 
+	-- Opens the Professions window straight to this recipe so the player can
+	-- start crafting without hunting through the recipe list.
+	local craftBtn = CreateFrame("Button", nil, block, "UIPanelButtonTemplate")
+	craftBtn:SetSize(CRAFT_BTN_W, CRAFT_BTN_H)
+	craftBtn:SetText("Craft")
+	craftBtn:SetScript("OnClick", function()
+		local recipeID = block.recipeID
+		if recipeID then
+			UI.OpenRecipeInProfessions(recipeID)
+		end
+	end)
+	AttachTextTooltip(craftBtn, "Open this recipe in the Professions window to craft it")
+	block.craftBtn = craftBtn
+
 	local name = block:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	name:SetPoint("LEFT", icon, "RIGHT", 5, 0)
 	name:SetPoint("RIGHT", progressBtn, "LEFT", -6, 0)
@@ -654,6 +671,9 @@ local function UpdateRecipeBlock(block, recipeView)
 		mats[index]:Hide()
 	end
 
+	local rowsHeight = hideRows and 0 or (#recipeView.reagents * MAT_H)
+	block.craftBtn:SetPoint("TOPRIGHT", block, "TOPRIGHT", -4, -(HEADER_H + rowsHeight + 2))
+
 	block:Show()
 end
 
@@ -670,7 +690,7 @@ function LayoutRecipeBlocks()
 		for index, recipeView in ipairs(view.recipes) do
 			local block = recipeBlocks[index]
 			if block then
-				local height = HEADER_H + BLOCK_GAP
+				local height = HEADER_H + CRAFT_ROW_H + BLOCK_GAP
 				if not recipeView.collapsed and not recipeView.done then
 					height = height + #recipeView.reagents * MAT_H + MATS_BOTTOM
 				end
@@ -1053,6 +1073,42 @@ local function GetRecipeSchematic(recipeID)
 		end
 	end
 	return nil
+end
+
+-- Opens the native Professions window on a specific recipe so the player can
+-- craft it directly from the tracker. Uses Blizzard's own helper first, with a
+-- direct OpenTradeSkill + SelectRecipe fallback for clients without it.
+function UI.OpenRecipeInProfessions(recipeID)
+	if not recipeID then
+		return false
+	end
+	if type(ProfessionsUtil) == "table" and type(ProfessionsUtil.OpenProfessionFrameToRecipe) == "function" then
+		local ok, opened = pcall(ProfessionsUtil.OpenProfessionFrameToRecipe, recipeID)
+		if ok and opened then
+			return true
+		end
+	end
+	if type(C_TradeSkillUI) == "table" then
+		local lineOK, tradeSkillID
+		if type(C_TradeSkillUI.GetTradeSkillLineForRecipe) == "function" then
+			lineOK, tradeSkillID = pcall(C_TradeSkillUI.GetTradeSkillLineForRecipe, recipeID)
+		end
+		if lineOK and tradeSkillID and type(C_TradeSkillUI.OpenTradeSkill) == "function" then
+			local openOK = pcall(C_TradeSkillUI.OpenTradeSkill, tradeSkillID)
+			if openOK then
+				local frame = type(ProfessionsFrame) == "table" and ProfessionsFrame or nil
+				local page = frame and frame.CraftingPage
+				if page and type(page.SelectRecipe) == "function" then
+					local recipeInfo = type(C_TradeSkillUI.GetRecipeInfo) == "function"
+						and C_TradeSkillUI.GetRecipeInfo(recipeID) or nil
+					pcall(page.SelectRecipe, page, recipeInfo or { recipeID = recipeID })
+				end
+				return true
+			end
+		end
+	end
+	Print("Could not open this recipe in Professions. Learn it first.")
+	return false
 end
 
 function ToggleTracker()
