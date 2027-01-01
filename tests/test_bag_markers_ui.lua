@@ -93,6 +93,15 @@ T.test("hidden uninitialised bag frames do not break bag refresh", function()
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], "junk", "refresh and marking survive hidden frames")
 end)
 
+T.test("stale modifier-only key resets to SPACE on load", function()
+	local world, ns = Setup({
+		bagsDB = { key = "ALT", marks = {} },
+	})
+	T.equal(_G.SuppleBagsDB.key, "SPACE", "bare modifier key reset to SPACE")
+	_G.SlashCmdList["SUPPLEBAGMARKERS"]("key ALT")
+	T.equal(_G.SuppleBagsDB.key, "SPACE", "/jm key ALT rejected")
+end)
+
 T.test("hover + SPACE cycles junk, auction and crafting with native icons", function()
 	local opts = MakeBags()
 	local world, ns = Setup(opts)

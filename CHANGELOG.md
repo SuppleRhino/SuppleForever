@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.8
+- Fixed marking not responding: saved settings from older builds could hold a
+  bare `ALT`/`CTRL` modifier as the hover key, which `SetOverrideBindingClick`
+  rejects (silently). Bare modifier keys now reset to `SPACE` on load and
+  `/jm key` refuses them.
+
 ## 1.7.7
 - Added `/sf status`: prints the loaded version, whether each feature module
   initialised, whether the `/jm` handler and cycle button exist, and what the

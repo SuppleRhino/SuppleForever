@@ -66,7 +66,10 @@ local function LoadDB()
 	if db.autoSell == nil then
 		db.autoSell = true
 	end
-	if type(db.key) ~= "string" or db.key == "" then
+	if type(db.key) ~= "string" or db.key == ""
+		or db.key == "ALT" or db.key == "CTRL" then
+		-- "ALT"/"CTRL" alone are bare modifiers, invalid for
+		-- SetOverrideBindingClick; stale values from older builds reset here.
 		db.key = "SPACE"
 	end
 end
@@ -627,6 +630,7 @@ SlashCmdList["SUPPLEBAGMARKERS"] = function(input)
 	elseif action == "key" then
 		local key = (input or ""):upper():match("KEY%s+(%S+)")
 		if key and not key:find("%s") and key ~= "ESCAPE" and key ~= "UNKNOWN"
+			and key ~= "ALT" and key ~= "CTRL" and key ~= "SHIFT"
 			and (not GetBindingText or GetBindingText(key, "KEY_", true) ~= "") then
 			local previous = db.key
 			db.key = key
