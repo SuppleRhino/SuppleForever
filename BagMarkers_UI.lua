@@ -31,8 +31,6 @@ local bindingOwner, cycleButton, hoveredButton, refreshTicker
 local loginSeen = false
 local registeredButtons = setmetatable({}, { __mode = "k" })
 local lastCycle = {}
-local pendingTag = nil
-local tagButtons = {}
 local CycleMark, RefreshBags
 
 local function ModifierHeld()
@@ -103,6 +101,23 @@ local function Containers()
 end
 UI.GetContainers = Containers
 
+-- Pure bag data iteration (JunkMarker-style): works with the bags closed,
+-- unlike button enumeration, which only sees open bags.
+local function ForEachBagItem(callback)
+	local bagLimit = NUM_BAG_SLOTS or 4
+	for bag = 0, bagLimit do
+		local numSlots = type(C_Container) == "table" and C_Container.GetContainerNumSlots
+			and SafeCall(C_Container.GetContainerNumSlots, bag) or 0
+		for slot = numSlots, 1, -1 do
+			local info, key = GetKeyForSlot(bag, slot)
+			if info and key then
+				callback(bag, slot, info, key)
+			end
+		end
+	end
+end
+UI.ForEachBagItem = ForEachBagItem
+
 local function EachButton(callback, shownOnly)
 	for _, container in ipairs(Containers()) do
 		-- JunkMarker only enumerates shown bags; hidden frames may not have
@@ -124,6 +139,22 @@ local function EachButton(callback, shownOnly)
 			end
 		end
 	end
+end
+
+local function GetKeyForSlot(bag, slot)
+	local info = type(C_Container) == "table" and C_Container.GetContainerItemInfo
+		and SafeCall(C_Container.GetContainerItemInfo, bag, slot) or nil
+	if type(info) ~= "table" or not info.itemID then
+		return nil
+	end
+	local location = ItemLocation and SafeCall(ItemLocation.CreateFromBagAndSlot, bag, slot) or nil
+	local guid = location and C_Item and SafeCall(C_Item.GetItemGUID, location) or nil
+	if type(guid) ~= "string" or guid == "" then
+		-- Forever can withhold item GUIDs from addons; fall back to a
+		-- per-character bag:slot key so tagging still works.
+		guid = "bag:" .. bag .. ":" .. slot
+	end
+	return info, guid
 end
 
 local function GetIdentity(button)
@@ -263,35 +294,6 @@ local function ApplyTag(guid, category)
 	RefreshBags()
 end
 
-local function UpdateTagButtons()
-	for category, button in pairs(tagButtons) do
-		local active = pendingTag == category
-		button.border:SetColorTexture(unpack(active and GOLD or { 0.45, 0.34, 0.16, 1 }))
-		button:SetAlpha(enabled and 1 or 0.4)
-	end
-	for _, name in ipairs({ "ContainerFrame1", "ContainerFrameCombinedBags" }) do
-		local frame = _G[name]
-		if type(frame) == "table" and frame.SuppleTagButtons then
-			frame.SuppleTagButtons:SetShown(enabled)
-		end
-	end
-end
-
-local function SetPendingTag(category)
-	if category and not (category == "junk" or Core.ICONS[category]) then
-		return
-	end
-	pendingTag = category
-	UpdateTagButtons()
-	if category then
-		print("|cffffd100SuppleForever|r: Click a bag item to mark it as " .. category .. ".")
-	else
-		print("|cffffd100SuppleForever|r: Tag mode cancelled.")
-	end
-end
-UI.SetPendingTag = SetPendingTag
-UI.GetPendingTag = function() return pendingTag end
-
 local function RegisterButton(button)
 	if not button or registeredButtons[button] then
 		return
@@ -313,36 +315,6 @@ local function RegisterButton(button)
 			hoveredButton = nil
 		end
 		UpdateHoverBinding()
-	end)
-	-- Direct click on a bag slot: either applies the armed tag or cycles with
-	-- the Alt/Ctrl modifier.
-	button:HookScript("OnMouseDown", function(owner, mouseButton)
-		if mouseButton ~= "LeftButton" or not enabled then
-			return
-		end
-		local _, _, _, _, _, key = GetIdentity(owner)
-		if not key then
-			return
-		end
-		if pendingTag then
-			local category = pendingTag
-			pendingTag = nil
-			UpdateTagButtons()
-			ApplyTag(key, category)
-			button._supplementClearCursor = true
-		elseif ModifierHeld() then
-			CycleMark(key)
-			button._supplementClearCursor = true
-		end
-	end)
-	-- If the click picked the stack up onto the cursor, put it back.
-	button:HookScript("OnClick", function()
-		if button._supplementClearCursor then
-			button._supplementClearCursor = nil
-			if GetCursorInfo and GetCursorInfo() then
-				ClearCursor()
-			end
-		end
 	end)
 end
 
@@ -375,79 +347,7 @@ CycleMark = function(guid)
 end
 UI.CycleMark = CycleMark
 
-local TAG_SPECS = {
-	{ key = "junk", label = "Mark next item as Junk" },
-	{ key = "auction", label = "Mark next item as Auction" },
-	{ key = "crafting", label = "Mark next item as Crafting" },
-}
 
-local function CreateTagButtons()
-	for _, name in ipairs({ "ContainerFrame1", "ContainerFrameCombinedBags" }) do
-		local bagFrame = _G[name]
-		if type(bagFrame) == "table" and not bagFrame.SuppleTagButtons then
-			local holder = CreateFrame("Frame", nil, bagFrame)
-			holder:SetSize(64, 20)
-			holder:SetPoint("TOPLEFT", bagFrame, "TOPLEFT", 38, -3)
-			holder:SetFrameLevel(bagFrame:GetFrameLevel() + 31)
-			local created = {}
-			for index, spec in ipairs(TAG_SPECS) do
-				local button = CreateFrame("Button", nil, holder)
-				button:SetSize(18, 18)
-				button:SetPoint("LEFT", holder, "LEFT", (index - 1) * 21, 0)
-				local bg = button:CreateTexture(nil, "BACKGROUND")
-				bg:SetAllPoints(button)
-				bg:SetColorTexture(0.09, 0.08, 0.07, 1)
-				local border = button:CreateTexture(nil, "BORDER")
-				border:SetAllPoints(button)
-				border:SetColorTexture(0.45, 0.34, 0.16, 1)
-				if spec.key == "junk" then
-					local line = button:CreateLine(nil, "OVERLAY", nil, 2)
-					line:SetColorTexture(0.85, 0.85, 0.85, 1)
-					line:SetThickness(2)
-					line:SetStartPoint("BOTTOMLEFT", button, 3, 3)
-					line:SetEndPoint("TOPRIGHT", button, -3, -3)
-				else
-					local icon = button:CreateTexture(nil, "OVERLAY")
-					icon:SetSize(14, 14)
-					icon:SetPoint("CENTER", button, "CENTER")
-					icon:SetTexture(Core.ICONS[spec.key])
-					icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-					button.icon = icon
-				end
-				button.border = border
-				button:SetScript("OnClick", function()
-					if not enabled or InCombatLockdown and InCombatLockdown() then
-						return
-					end
-					if pendingTag == spec.key then
-						SetPendingTag(nil)
-					else
-						SetPendingTag(spec.key)
-					end
-				end)
-				button:SetScript("OnEnter", function()
-					if type(GameTooltip) == "table" then
-						GameTooltip:SetOwner(button, "ANCHOR_TOP")
-						GameTooltip:AddLine(spec.label, 1, 0.82, 0)
-						GameTooltip:AddLine("Click, then click an item in your bags.", 1, 1, 1, true)
-						GameTooltip:Show()
-					end
-				end)
-				button:SetScript("OnLeave", function()
-					if type(GameTooltip) == "table" then
-						GameTooltip:Hide()
-					end
-				end)
-				created[spec.key] = button
-				tagButtons[spec.key] = button
-			end
-			bagFrame.SuppleTagButtons = holder
-			holder.buttons = created
-		end
-	end
-	UpdateTagButtons()
-end
-UI.CreateTagButtons = CreateTagButtons
 
 -- JunkMarker creates its secure binding pieces at PLAYER_LOGIN, not during
 -- file load; mirror that lifecycle so early secure calls cannot fail silently.
@@ -475,7 +375,6 @@ local function InstallSecure()
 	end
 	if not refreshTicker and C_Timer and C_Timer.NewTicker then
 		refreshTicker = C_Timer.NewTicker(REFRESH_INTERVAL, function()
-			CreateTagButtons()
 			RefreshBags()
 			UpdateHoverBinding()
 		end)
@@ -484,7 +383,6 @@ end
 
 local function Install()
 	InstallSecure()
-	CreateTagButtons()
 	RefreshBags()
 end
 
@@ -524,9 +422,8 @@ local function SellNext()
 		return
 	end
 	local selected
-	EachButton(function(button)
-		local bag, slot, info, _, _, key = GetIdentity(button)
-		if bag and sale.candidates[key] and db.marks[key] == "junk"
+	ForEachBagItem(function(bag, slot, info, key)
+		if sale.candidates[key] and db.marks[key] == "junk"
 			and (sale.tries[key] or 0) < 3 then
 			sale.found = true
 			if not selected and not info.isLocked then
@@ -551,16 +448,15 @@ local function SellNext()
 							sale.candidates[key] = nil
 						end
 					else
-						sale.candidates[guid] = nil
+						sale.candidates[key] = nil
 					end
 				end
 			end
 		end
-	end, true)
+	end)
 	if selected then
 		sale.tries[selected.key] = (sale.tries[selected.key] or 0) + 1
 		C_Container.UseContainerItem(selected.bag, selected.slot)
-		RefreshBags()
 	elseif not sale.found then
 		StopSelling()
 	end
@@ -576,12 +472,11 @@ local function StartSelling()
 		return
 	end
 	local candidates = {}
-	EachButton(function(button)
-		local _, _, _, _, _, key = GetIdentity(button)
-		if key and db.marks[key] == "junk" then
+	ForEachBagItem(function(bag, slot, info, key)
+		if db.marks[key] == "junk" then
 			candidates[key] = true
 		end
-	end, true)
+	end)
 	if not next(candidates) then
 		return
 	end
@@ -631,8 +526,6 @@ function UI.SetEnabled(value)
 		StopSelling()
 		merchantOpen = false
 		hoveredButton = nil
-		pendingTag = nil
-		UpdateTagButtons()
 		if bindingOwner then
 			ClearOverrideBindings(bindingOwner)
 		end
@@ -681,7 +574,7 @@ SlashCmdList["SUPPLEBAGMARKERS"] = function(input)
 		print("|cffffd100SuppleForever|r: bag debug: NUM_CONTAINER_FRAMES=" .. tostring(NUM_CONTAINER_FRAMES)
 			.. " ContainerFrame1=" .. tostring(_G.ContainerFrame1 ~= nil)
 			.. " Combined=" .. tostring(_G.ContainerFrameCombinedBags ~= nil)
-			.. " key=" .. tostring(db.key) .. " pending=" .. tostring(pendingTag)
+			.. " key=" .. tostring(db.key)
 			.. " marks=" .. tostring(CountMarks()))
 		for _, container in ipairs(Containers()) do
 			-- Enumerate only this container's own buttons so the per-frame
@@ -712,8 +605,7 @@ SlashCmdList["SUPPLEBAGMARKERS"] = function(input)
 			end
 			print("|cffffd100SuppleForever|r: " .. tostring(container:GetName())
 				.. " shown=" .. tostring(container:IsShown())
-				.. " buttons=" .. tostring(seen) .. " withItem=" .. tostring(withItem)
-				.. " tagHolder=" .. tostring(container.SuppleTagButtons ~= nil))
+				.. " buttons=" .. tostring(seen) .. " withItem=" .. tostring(withItem))
 			for _, sample in ipairs(samples) do
 				print("|cffffd100SuppleForever|r:   " .. sample)
 			end

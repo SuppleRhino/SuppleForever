@@ -1,7 +1,7 @@
 # SuppleForever
 
 A World of Warcraft: Forever add-on (Interface `16001`) that combines SuppleStonks
-and SuppleCrafter into one window and one tracker. Version 1.8.1.
+and SuppleCrafter into one window and one tracker. Version 1.8.2.
 
 Price your learned recipes at the auction house, see the profit after the 5%
 listing fee and the biggest batch your gold covers, and send a buy list to chat.
@@ -12,7 +12,7 @@ you have finished.
 
 ## Install
 
-Unzip `SuppleForever-1.8.1.zip` into your Forever client's `Interface\AddOns`
+Unzip `SuppleForever-1.8.2.zip` into your Forever client's `Interface\AddOns`
 folder so you get `AddOns\SuppleForever\SuppleForever.toc`, then `/reload` and
 tick **SuppleForever** at character select.
 
@@ -57,14 +57,12 @@ recipes, quantities, craft progress and window layout live in the per-character
    interact-key or self-cast settings. The client does not expose loot tables,
    so drop sources are recognised only when the game itself marks the unit as
    quest-related or shows a quest objective on its tooltip.
-8. Three small tag buttons sit on the backpack title bar: silver strike
-   (**Junk**), gold coin (**Auction**) and anvil (**Crafting**). Click one,
-   then click a bag item to tag it directly with no keybind. You can also
-   **hover a bag item and press SPACE** (change with `/mark key CTRL-G`, etc.) to
-   cycle **unmarked > Junk > Auction > Crafting > unmarked**. Junk is auto-sold
-   when you open a merchant; favourites and protected items are never sold. Use
-   `/mark autosell on|off`, `/mark settings` or `/mark debug` (prints what bag
-   frames and items the add-on sees).
+8. **Hover a bag item and press SPACE** (change with `/mark key CTRL-G`, etc.)
+   to cycle **unmarked > Junk > Auction > Crafting > unmarked** (silver strike,
+   gold coin and anvil markers). Junk is auto-sold when you open a merchant,
+   even with your bags closed; favourites and protected items are never sold.
+   Use `/mark autosell on|off`, `/mark settings` or `/mark debug` (prints what
+   bag frames and items the add-on sees).
 9. Three independent red buttons with yellow text  -  **Reload UI** (`/reload`),
    **Sit** (`/sit`) and **Sleep** (`/sleep`)  -  can each be dragged anywhere and
    remember their own position per character. Bag windows can also be dragged
@@ -141,10 +139,10 @@ with a top-level `SuppleForever` folder and writes its SHA-256.
 Bump `SuppleForever.toc`, `README.md`, `Stonks_Core.lua` (`ns.VERSION`) and
 `CHANGELOG.md` together, commit, then build a matching zip for every iteration:
 
-- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.8.1` -> `1.8.2`).
-- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.8.1` -> `1.9.0`).
+- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.8.2` -> `1.8.3`).
+- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.8.2` -> `1.9.0`).
 - Full redo or overhaul: `(N+1).0.0` (major bump, minor and patch reset,
-  e.g. `1.8.1` -> `2.0.0`).
+  e.g. `1.8.2` -> `2.0.0`).
 
 ### New features and settings
 

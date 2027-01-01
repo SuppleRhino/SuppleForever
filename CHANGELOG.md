@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.2
+- Fixed junk auto-sell: it enumerated open bag buttons, so nothing was sold
+  when the bags were closed at a merchant. Auto-sell now iterates bag slots
+  directly through `C_Container` (JunkMarker-style), independent of the bag UI.
+- Removed the title-bar tag buttons and their direct click-to-tag mode (they
+  never appeared reliably and SPACE marking works).
+
 ## 1.8.1
 - Fixed tagging that still silently failed: Forever can withhold item GUIDs
   from addons (`C_Item.GetItemGUID` returned nil for a valid bag slot in your
