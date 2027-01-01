@@ -845,6 +845,7 @@ function Fake.New(opts)
 		nameLookups = 0,
 		iconLookups = 0,
 		secureHooks = {},
+		settingsUI = { categories = {}, subcategories = {}, settings = {}, checkboxes = {}, registered = {} },
 		openProfessionCalls = {},
 		openTradeSkillCalls = {},
 		unitInfo = {},
@@ -865,6 +866,7 @@ function Fake.New(opts)
 	_G.SuppleCrafterAddButton = nil
 	_G.SuppleCrafterDB = nil
 	_G.SuppleTalentDB = nil
+	_G.SuppleForeverSettings = nil
 	_G.SuppleTalentPlannerFrame = nil
 	_G.SuppleForeverTalentPlanButton = nil
 	_G.ProfessionsFrame = nil
@@ -879,6 +881,38 @@ function Fake.New(opts)
 	_G.C_TooltipInfo = nil
 	_G.C_NamePlate = nil
 	_G.Enum = { TooltipDataLineType = { QuestObjective = 8 } }
+	_G.Settings = {
+		VarType = { Boolean = 1 },
+		Default = { True = true },
+		RegisterVerticalLayoutCategory = function(name)
+			local category = { name = name, subcategories = {}, settings = {} }
+			world.settingsUI.categories[#world.settingsUI.categories + 1] = category
+			return category
+		end,
+		RegisterVerticalLayoutSubcategory = function(parent, name)
+			local subcategory = { name = name, parent = parent, settings = {} }
+			parent.subcategories[#parent.subcategories + 1] = subcategory
+			world.settingsUI.subcategories[#world.settingsUI.subcategories + 1] = subcategory
+			return subcategory
+		end,
+		RegisterProxySetting = function(category, variable, varType, label, defaultValue, getValue, setValue)
+			local setting = {
+				category = category, variable = variable, label = label,
+				defaultValue = defaultValue, getValue = getValue, setValue = setValue,
+			}
+			category.settings[#category.settings + 1] = setting
+			world.settingsUI.settings[#world.settingsUI.settings + 1] = setting
+			return setting
+		end,
+		CreateCheckbox = function(category, setting)
+			world.settingsUI.checkboxes[#world.settingsUI.checkboxes + 1] = {
+				category = category, setting = setting,
+			}
+		end,
+		RegisterAddOnCategory = function(category)
+			world.settingsUI.registered[#world.settingsUI.registered + 1] = category
+		end,
+	}
 	_G.PlayerUtil = nil
 	_G.Constants = nil
 	_G.UISpecialFrames = {}

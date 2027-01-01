@@ -68,6 +68,7 @@ local TOOLTIP_ADD_BUTTON = "Add this recipe to the SuppleCrafter tracker"
 --------------------------------------------------------------------------------
 
 local db
+local uiEnabled = true
 local trackerFrame
 local summaryText
 local colHeader
@@ -804,7 +805,7 @@ function RefreshTracker()
 end
 
 function ShowTracker()
-	if not trackerFrame then
+	if not uiEnabled or not trackerFrame then
 		return
 	end
 	if db then
@@ -1112,7 +1113,7 @@ function UI.OpenRecipeInProfessions(recipeID)
 end
 
 function ToggleTracker()
-	if not trackerFrame then
+	if not uiEnabled or not trackerFrame then
 		return
 	end
 	if trackerFrame:IsShown() then
@@ -1123,7 +1124,7 @@ function ToggleTracker()
 end
 
 local function OnAddButtonClick()
-	if not db then
+	if not uiEnabled or not db then
 		return
 	end
 	local form = schematicForm
@@ -1161,6 +1162,10 @@ end
 local function RefreshProfessionsButton()
 	local button = addButton
 	if not button then
+		return
+	end
+	if not uiEnabled then
+		button:Hide()
 		return
 	end
 	local form = schematicForm
@@ -1434,4 +1439,20 @@ UI.GetRecipeBlocks = function()
 end
 UI.GetDB = function()
 	return db
+end
+
+function UI.SetEnabled(enabled)
+	uiEnabled = enabled and true or false
+	if not uiEnabled then
+		HideTracker()
+		if addButton then
+			addButton:Hide()
+		end
+	else
+		RefreshProfessionsButton()
+	end
+end
+
+function UI.IsEnabled()
+	return uiEnabled
 end

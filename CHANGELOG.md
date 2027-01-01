@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0
+- Added an AddOns settings page under **Game Settings > AddOns > SuppleForever**
+  with toggles to turn features off individually, saved in
+  `SuppleForeverSettings`:
+  - Auction + Crafting tracker: Auction scanner, Crafting tracker
+  - Highlights: Quest enemy sparkles
+  - Talent Tree: Talent planner
+- Disabling a feature hides its buttons/windows and blocks its slash commands;
+  re-enabling restores it immediately.
+
 ## 1.3.1
 - Replaced the seven orbiting cooldown stars with Blizzard's own gold
   `Interface\COMMON\StreamSpark` spark (three small glints) and the native

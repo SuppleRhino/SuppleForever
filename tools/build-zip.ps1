@@ -24,7 +24,7 @@ $files = @(
 	"Stonks_Engine.lua", "Crafter_Core.lua", "Crafter_UI.lua",
 	"Stonks_Core.lua", "Stonks_Recipes.lua", "Stonks_Scanner.lua",
 	"Stonks_UI.lua", "Talents_Core.lua", "Talents_UI.lua",
-	"QuestSparkles_Core.lua", "QuestSparkles_UI.lua", "Bridge.lua",
+	"QuestSparkles_Core.lua", "QuestSparkles_UI.lua", "Options.lua", "Bridge.lua",
 	"README.md", "CHANGELOG.md", "LICENSE"
 )
 foreach ($file in $files) {

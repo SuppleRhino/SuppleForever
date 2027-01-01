@@ -79,6 +79,7 @@ local state = {
 }
 
 local frame, content, topRow, tabsRow, budgetBar, listPane, detailPane
+local uiEnabled = true
 local bottomBar, statusText, purseMoney, scanButton
 local listScroll, listChild, listFooter
 local detailScroll, detailChild
@@ -1692,8 +1693,19 @@ end
 ------------------------------------------------------------------------
 -- Window plumbing
 ------------------------------------------------------------------------
+function M.SetEnabled(enabled)
+  uiEnabled = enabled and true or false
+  if not uiEnabled then
+    M.Hide()
+  end
+end
+
+function M.IsEnabled()
+  return uiEnabled
+end
+
 function M.Show()
-  if not frame or not ns.ready then return end
+  if not uiEnabled or not frame or not ns.ready then return end
   local ui = ns.db.ui
   state.onlyProfitable = ui.onlyProfitable ~= false
   state.useOwned = ui.useOwned == true
@@ -1726,6 +1738,7 @@ function M.Hide()
 end
 
 function M.Toggle()
+  if not uiEnabled then return end
   if frame and frame:IsShown() then
     M.Hide()
   else

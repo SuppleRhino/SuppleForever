@@ -100,6 +100,8 @@ local SPEC_BY_CLASS = {
 	WARRIOR = 1491,
 }
 
+local plannerEnabled = true
+
 local state = {
 	model = nil,
 	key = nil,
@@ -1174,7 +1176,34 @@ function UI.Refresh(forceRebuild)
 	return true
 end
 
+function UI.SetEnabled(enabled)
+	plannerEnabled = enabled and true or false
+	if not plannerEnabled then
+		if widgets and widgets.frame then
+			widgets.frame:Hide()
+		end
+		local talentsFrame = type(PlayerSpellsFrame) == "table" and PlayerSpellsFrame.TalentsFrame or nil
+		local button = talentsFrame and talentsFrame.SupplePlanButton
+		if button then
+			button:Hide()
+		end
+	end
+	if plannerEnabled then
+		UI.AttachPlanButton()
+		UI.Refresh(false)
+	else
+		UI.SyncTalentWindow()
+	end
+end
+
+function UI.IsEnabled()
+	return plannerEnabled
+end
+
 function UI.OpenPlanner()
+	if not plannerEnabled then
+		return nil
+	end
 	if not widgets then
 		buildFrame()
 	else
@@ -1347,7 +1376,7 @@ function UI.SyncTalentWindow()
 	if not talentsFrame then
 		return
 	end
-	local nextID = state.nextPick and state.nextPick.nodeID or nil
+	local nextID = (plannerEnabled and state.nextPick and state.nextPick.nodeID) or nil
 	for _, button in ipairs(NativeTalentButtons(talentsFrame)) do
 		DecorateNativeButton(button, nextID ~= nil and ButtonNodeID(button) == nextID)
 	end
@@ -1438,8 +1467,12 @@ function UI.AttachPlanButton(talentsFrame)
 	end
 	HookNativeTalentButtons()
 	if frame.SupplePlanButton then
+		frame.SupplePlanButton:SetShown(plannerEnabled and not (type(frame.IsInspecting) == "function" and frame:IsInspecting()))
 		UI.SyncTalentWindow()
 		return frame.SupplePlanButton
+	end
+	if not plannerEnabled then
+		return nil
 	end
 	local button = CreateFrame("Button", PLAN_BUTTON_NAME, frame, "UIPanelButtonTemplate")
 	button:SetSize(104, 22)
@@ -1511,6 +1544,9 @@ local function RegisterEventSafe(frame, eventName)
 end
 
 local function OnEvent(self, event, arg1)
+	if not plannerEnabled then
+		return
+	end
 	if event == "ADDON_LOADED" then
 		if arg1 == "Blizzard_PlayerSpells" then
 			HookNativeTalentButtons()

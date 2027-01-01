@@ -10,7 +10,7 @@ local harness = assert(loadfile(testDir .. "/harness.lua"))()
 local T = harness.New()
 
 local explicitFile = arg and arg[1]
-local testFiles = { "test_core.lua", "test_ui_smoke.lua", "test_talents_core.lua", "test_talents_ui.lua", "test_quest_sparkles_core.lua", "test_quest_sparkles_ui.lua", "test_bridge.lua" }
+local testFiles = { "test_core.lua", "test_ui_smoke.lua", "test_talents_core.lua", "test_talents_ui.lua", "test_quest_sparkles_core.lua", "test_quest_sparkles_ui.lua", "test_options.lua", "test_bridge.lua" }
 if explicitFile then
 	testFiles = { explicitFile }
 end

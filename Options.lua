@@ -1,0 +1,139 @@
+-- SuppleForever - Options.lua
+-- Registers the add-on's toggles under Game Settings > AddOns > SuppleForever,
+-- grouped as Auction + Crafting tracker, Highlights and Talent Tree.
+local _, root = ...
+local Options = {}
+root.Options = Options
+
+local DEFAULTS = {
+	auction = true,
+	tracker = true,
+	sparkles = true,
+	planner = true,
+}
+
+local db
+
+local function LoadDB()
+	if type(SuppleForeverSettings) ~= "table" then
+		SuppleForeverSettings = {}
+	end
+	db = SuppleForeverSettings
+	for key, value in pairs(DEFAULTS) do
+		if db[key] == nil then
+			db[key] = value
+		end
+	end
+end
+LoadDB()
+Options.LoadDB = LoadDB
+
+function Options.GetDB()
+	return db
+end
+
+function Options.IsEnabled(key)
+	if not DEFAULTS[key] then
+		return false
+	end
+	return db[key] ~= false
+end
+
+local GROUPS = {
+	{
+		name = "Auction + Crafting tracker",
+		settings = {
+			{ key = "auction", variable = "SUPPLEFOREVER_AUCTION", label = "Auction scanner" },
+			{ key = "tracker", variable = "SUPPLEFOREVER_TRACKER", label = "Crafting tracker" },
+		},
+	},
+	{
+		name = "Highlights",
+		settings = {
+			{ key = "sparkles", variable = "SUPPLEFOREVER_SPARKLES", label = "Quest enemy sparkles" },
+		},
+	},
+	{
+		name = "Talent Tree",
+		settings = {
+			{ key = "planner", variable = "SUPPLEFOREVER_PLANNER", label = "Talent planner" },
+		},
+	},
+}
+Options.GROUPS = GROUPS
+
+local function ApplyModule(key, value)
+	if key == "auction" and root.Stonks and root.Stonks.UI and root.Stonks.UI.SetEnabled then
+		root.Stonks.UI.SetEnabled(value)
+	elseif key == "tracker" and root.Crafter and root.Crafter.UI and root.Crafter.UI.SetEnabled then
+		root.Crafter.UI.SetEnabled(value)
+	elseif key == "sparkles" and root.QuestSparkles and root.QuestSparkles.UI
+		and root.QuestSparkles.UI.SetEnabled then
+		root.QuestSparkles.UI.SetEnabled(value)
+	elseif key == "planner" and root.Talents and root.Talents.UI and root.Talents.UI.SetEnabled then
+		root.Talents.UI.SetEnabled(value)
+	end
+end
+
+function Options.SetEnabled(key, value)
+	if not DEFAULTS[key] then
+		return false
+	end
+	local enabled = value and true or false
+	db[key] = enabled
+	ApplyModule(key, enabled)
+	return true
+end
+
+-- Applies saved toggles once all modules have loaded.
+function Options.ApplyAll()
+	for key in pairs(DEFAULTS) do
+		ApplyModule(key, Options.IsEnabled(key))
+	end
+end
+
+local registered = false
+
+function Options.Register()
+	if registered or type(Settings) ~= "table"
+		or type(Settings.RegisterVerticalLayoutCategory) ~= "function" then
+		return false
+	end
+	registered = true
+	local category = Settings.RegisterVerticalLayoutCategory("SuppleForever")
+	for _, group in ipairs(GROUPS) do
+		local subcategory = Settings.RegisterVerticalLayoutSubcategory(category, group.name)
+		for _, entry in ipairs(group.settings) do
+			local key = entry.key
+			local setting = Settings.RegisterProxySetting(
+				subcategory,
+				entry.variable,
+				Settings.VarType and Settings.VarType.Boolean,
+				entry.label,
+				Settings.Default and Settings.Default.True,
+				function() return Options.IsEnabled(key) end,
+				function(value) Options.SetEnabled(key, value) end
+			)
+			if type(Settings.CreateCheckbox) == "function" then
+				Settings.CreateCheckbox(subcategory, setting)
+			end
+		end
+	end
+	Settings.RegisterAddOnCategory(category)
+	Options.ApplyAll()
+	return true
+end
+
+Options.Register()
+local loader = CreateFrame("Frame")
+loader:RegisterEvent("PLAYER_LOGIN")
+loader:SetScript("OnEvent", function(self, event)
+	if event == "PLAYER_LOGIN" then
+		LoadDB()
+		Options.Register()
+		Options.ApplyAll()
+		self:UnregisterEvent("PLAYER_LOGIN")
+	end
+end)
+
+return Options

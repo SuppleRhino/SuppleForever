@@ -46,19 +46,23 @@ SLASH_SUPPLEFOREVER2 = "/suppleforever"
 SlashCmdList["SUPPLEFOREVER"] = function(input)
 	local cmd = (input or ""):match("^%s*(%S*)")
 	cmd = (cmd or ""):lower()
+	local options = root.Options
+	local auctionOn = not options or options.IsEnabled("auction")
+	local trackerOn = not options or options.IsEnabled("tracker")
+	local plannerOn = not options or options.IsEnabled("planner")
 	if cmd == "scan" then
-		if Stonks.UI and Stonks.UI.Show then Stonks.UI.Show() end
-		if Stonks.Scanner and Stonks.Scanner.Start then Stonks.Scanner.Start() end
+		if auctionOn and Stonks.UI and Stonks.UI.Show then Stonks.UI.Show() end
+		if auctionOn and Stonks.Scanner and Stonks.Scanner.Start then Stonks.Scanner.Start() end
 	elseif cmd == "list" then
-		if Crafter.UI and Crafter.UI.ShowTracker then Crafter.UI.ShowTracker() end
+		if trackerOn and Crafter.UI and Crafter.UI.ShowTracker then Crafter.UI.ShowTracker() end
 	elseif cmd == "plan" then
-		if root.Talents and root.Talents.UI and root.Talents.UI.OpenPlanner then
+		if plannerOn and root.Talents and root.Talents.UI and root.Talents.UI.OpenPlanner then
 			root.Talents.UI.OpenPlanner()
 		end
 	elseif cmd == "help" or cmd == "?" then
 		print("|cffffd100SuppleForever|r: /sf (toggle window), /sf scan (scan auction house), /sf plan (talent planner), /sc (toggle tracker), /sf help")
 	else
-		if Stonks.UI and Stonks.UI.Toggle then Stonks.UI.Toggle() end
+		if auctionOn and Stonks.UI and Stonks.UI.Toggle then Stonks.UI.Toggle() end
 	end
 end
 

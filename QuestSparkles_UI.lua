@@ -65,6 +65,8 @@ local function SafeCall(fn, ...)
 	return result
 end
 
+local enabled = true
+
 local state = {
 	index = nil,
 	dirty = true,
@@ -170,7 +172,7 @@ local function Remember(guid, result, reason)
 end
 
 local function ScanUnit(unit, plate)
-	if type(unit) ~= "string" or unit == "" or type(plate) ~= "table" then
+	if not enabled or type(unit) ~= "string" or unit == "" or type(plate) ~= "table" then
 		return
 	end
 	local guid = SafeCall(UnitGUID, unit)
@@ -277,6 +279,9 @@ local EVENTS = {
 }
 
 local function OnEvent(self, event, unit)
+	if not enabled then
+		return
+	end
 	if event == "NAME_PLATE_UNIT_ADDED" then
 		local plate = type(C_NamePlate) == "table" and C_NamePlate.GetNamePlateForUnit
 			and SafeCall(C_NamePlate.GetNamePlateForUnit, unit) or nil
@@ -314,6 +319,28 @@ driver:SetScript("OnEvent", OnEvent)
 driver:SetScript("OnUpdate", OnUpdate)
 state.scanAt = SCAN_INTERVAL
 state.driver = driver
+
+function UI.SetEnabled(value)
+	enabled = value and true or false
+	if not enabled then
+		for plate, entry in pairs(state.plates) do
+			if entry.sparkle then
+				ReleaseSparkle(entry.sparkle)
+				entry.sparkle = nil
+			end
+		end
+		for unit in pairs(state.active) do
+			state.active[unit] = nil
+		end
+	else
+		Invalidate()
+		ScanVisible()
+	end
+end
+
+function UI.IsEnabled()
+	return enabled
+end
 
 function UI.GetState()
 	return state

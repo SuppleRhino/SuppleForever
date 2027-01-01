@@ -2,8 +2,8 @@
 ## Title: SuppleForever
 ## Notes: Prices crafting recipes at the auction house and tracks the materials and completion of the recipes you choose to make. Type /sf to open.
 ## Author: SuppleRhino
-## Version: 1.3.1
-## SavedVariables: SuppleStonksDB, SuppleTalentDB
+## Version: 1.4.0
+## SavedVariables: SuppleStonksDB, SuppleTalentDB, SuppleForeverSettings
 ## SavedVariablesPerCharacter: SuppleCrafterDB
 
 Stonks_Engine.lua
@@ -17,4 +17,5 @@ Talents_Core.lua
 Talents_UI.lua
 QuestSparkles_Core.lua
 QuestSparkles_UI.lua
+Options.lua
 Bridge.lua

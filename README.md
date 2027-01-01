@@ -1,7 +1,7 @@
 # SuppleForever
 
 A World of Warcraft: Forever add-on (Interface `16001`) that combines SuppleStonks
-and SuppleCrafter into one window and one tracker. Version 1.3.1.
+and SuppleCrafter into one window and one tracker. Version 1.4.0.
 
 Price your learned recipes at the auction house, see the profit after the 5%
 listing fee and the biggest batch your gold covers, and send a buy list to chat.
@@ -12,7 +12,7 @@ you have finished.
 
 ## Install
 
-Unzip `SuppleForever-1.3.1.zip` into your Forever client's `Interface\AddOns`
+Unzip `SuppleForever-1.4.0.zip` into your Forever client's `Interface\AddOns`
 folder so you get `AddOns\SuppleForever\SuppleForever.toc`, then `/reload` and
 tick **SuppleForever** at character select.
 
@@ -69,7 +69,10 @@ clear the list, lock, drag and resize the window. The close button hides it; `/s
 
 Slash commands: `/sf` opens or closes the main window, `/sf scan` starts an
 auction scan, `/sf plan` opens the talent planner, `/sf list` and `/sc` toggle
-the tracker, `/sf help` lists commands.
+the tracker, `/sf help` lists commands. To turn features off individually, use
+**Esc > Options > AddOns > SuppleForever**: Auction + Crafting tracker (Auction
+scanner, Crafting tracker), Highlights (Quest enemy sparkles), Talent Tree
+(Talent planner).
 `/ss` and `/supplestonks` remain aliases for the old `/ss` commands.
 
 ## How the numbers work
@@ -122,7 +125,14 @@ with a top-level `SuppleForever` folder and writes its SHA-256.
 Bump `SuppleForever.toc`, `README.md`, `Stonks_Core.lua` (`ns.VERSION`) and
 `CHANGELOG.md` together, commit, then build a matching zip for every iteration:
 
-- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.3.1` -> `1.3.2`).
-- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.3.1` -> `1.4.0`).
+- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.4.0` -> `1.4.1`).
+- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.4.0` -> `1.5.0`).
 - Full redo or overhaul: `(N+1).0.0` (major bump, minor and patch reset,
-  e.g. `1.3.1` -> `2.0.0`).
+  e.g. `1.4.0` -> `2.0.0`).
+
+### New features and settings
+
+Before implementing a new feature, ask whether it should get its own settings
+group/toggle or be bundled into an existing one. Current settings groups under
+**Game Settings > AddOns > SuppleForever**: Auction + Crafting tracker,
+Highlights, Talent Tree.
