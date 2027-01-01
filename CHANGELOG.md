@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2
+- Flattened the AddOns settings: the three sections and their tick boxes now
+  appear directly on the main SuppleForever page with no expandable
+  subcategories.
+
 ## 1.4.1
 - Rebuilt the quest-enemy sparkle as seven independently twinkling Blizzard
   `Interface\COMMON\StreamSpark` glints (random respawn in a flattened disc,

@@ -849,7 +849,7 @@ function Fake.New(opts)
 		nameLookups = 0,
 		iconLookups = 0,
 		secureHooks = {},
-		settingsUI = { categories = {}, subcategories = {}, settings = {}, checkboxes = {}, registered = {} },
+		settingsUI = { categories = {}, subcategories = {}, layouts = {}, settings = {}, checkboxes = {}, registered = {} },
 		openProfessionCalls = {},
 		openTradeSkillCalls = {},
 		unitInfo = {},
@@ -890,8 +890,20 @@ function Fake.New(opts)
 		Default = { True = true },
 		RegisterVerticalLayoutCategory = function(name)
 			local category = { name = name, subcategories = {}, settings = {} }
+			local layout = {
+				category = category,
+				initializers = {},
+				AddInitializer = function(self, initializer)
+					self.initializers[#self.initializers + 1] = initializer
+				end,
+			}
+			category.layout = layout
 			world.settingsUI.categories[#world.settingsUI.categories + 1] = category
-			return category
+			world.settingsUI.layouts[#world.settingsUI.layouts + 1] = layout
+			return category, layout
+		end,
+		CreateElementInitializer = function(template, data)
+			return { template = template, data = data }
 		end,
 		RegisterVerticalLayoutSubcategory = function(parent, name)
 			local subcategory = { name = name, parent = parent, settings = {} }
@@ -917,6 +929,9 @@ function Fake.New(opts)
 			world.settingsUI.registered[#world.settingsUI.registered + 1] = category
 		end,
 	}
+	_G.CreateSettingsListSectionHeaderInitializer = function(name)
+		return _G.Settings.CreateElementInitializer("SettingsListSectionHeaderTemplate", { name = name })
+	end
 	_G.PlayerUtil = nil
 	_G.Constants = nil
 	_G.UISpecialFrames = {}

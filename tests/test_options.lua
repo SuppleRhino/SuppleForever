@@ -72,16 +72,19 @@ end
 
 T.suite("Options: AddOns settings")
 
-T.test("registers the three requested groups under SuppleForever", function()
+T.test("puts the three sections and checkboxes directly on the SuppleForever page", function()
 	local world, ns = Setup()
 	local ui = world.settingsUI
 	T.equal(#ui.registered, 1, "one AddOns category registered")
 	T.equal(ui.registered[1].name, "SuppleForever")
-	local names = {}
-	for _, sub in ipairs(ui.subcategories) do
-		names[#names + 1] = sub.name
+	T.equal(#ui.subcategories, 0, "no expandable subcategories")
+	T.equal(#ui.layouts, 1)
+	local headers = {}
+	for _, initializer in ipairs(ui.layouts[1].initializers) do
+		T.equal(initializer.template, "SettingsListSectionHeaderTemplate")
+		headers[#headers + 1] = initializer.data.name
 	end
-	T.deepEqual(names, {
+	T.deepEqual(headers, {
 		"Auction + Crafting tracker",
 		"Highlights",
 		"Talent Tree",
@@ -89,6 +92,7 @@ T.test("registers the three requested groups under SuppleForever", function()
 	T.equal(#ui.checkboxes, 4)
 	local labels = {}
 	for _, entry in ipairs(ui.checkboxes) do
+		T.isTrue(entry.category == ui.registered[1], "checkbox on the main category")
 		labels[#labels + 1] = entry.setting.label
 	end
 	T.deepEqual(labels, {

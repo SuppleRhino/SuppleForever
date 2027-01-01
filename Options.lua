@@ -100,13 +100,26 @@ function Options.Register()
 		return false
 	end
 	registered = true
-	local category = Settings.RegisterVerticalLayoutCategory("SuppleForever")
+	local category, layout = Settings.RegisterVerticalLayoutCategory("SuppleForever")
 	for _, group in ipairs(GROUPS) do
-		local subcategory = Settings.RegisterVerticalLayoutSubcategory(category, group.name)
+		-- Section headers and checkboxes live on the one SuppleForever page;
+		-- no expandable subcategories.
+		if layout and type(layout.AddInitializer) == "function" then
+			local initializer
+			if type(CreateSettingsListSectionHeaderInitializer) == "function" then
+				initializer = CreateSettingsListSectionHeaderInitializer(group.name)
+			elseif type(Settings.CreateElementInitializer) == "function" then
+				initializer = Settings.CreateElementInitializer(
+					"SettingsListSectionHeaderTemplate", { name = group.name })
+			end
+			if initializer then
+				layout:AddInitializer(initializer)
+			end
+		end
 		for _, entry in ipairs(group.settings) do
 			local key = entry.key
 			local setting = Settings.RegisterProxySetting(
-				subcategory,
+				category,
 				entry.variable,
 				Settings.VarType and Settings.VarType.Boolean,
 				entry.label,
@@ -115,7 +128,7 @@ function Options.Register()
 				function(value) Options.SetEnabled(key, value) end
 			)
 			if type(Settings.CreateCheckbox) == "function" then
-				Settings.CreateCheckbox(subcategory, setting)
+				Settings.CreateCheckbox(category, setting)
 			end
 		end
 	end
