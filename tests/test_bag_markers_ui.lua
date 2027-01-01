@@ -338,6 +338,21 @@ T.test("identity falls back to the secure bagid attribute for combined bags", fu
 	T.isTrue(button.SuppleBagMarker ~= nil, "overlay created via attribute fallback")
 end)
 
+T.test("empty slots do not inherit marks from other bags at the same slot index", function()
+	local opts = MakeBags()
+	local world, ns = Setup(opts)
+	local button = Button(world, 1, 2)
+	-- Combined-bag style: per-button bagid attribute, empty own slot.
+	button.GetAttribute = function(self, name)
+		if name == "bagid" then return 1 end
+	end
+	T.isNil(ns.BagMarkers.UI.GetIdentity(button), "empty slot resolves to nothing")
+	ns.BagMarkers.UI.ApplyTag("Item-1", "junk")
+	ns.BagMarkers.UI.RefreshBags()
+	T.isNil(Button(world, 1, 2).SuppleBagMarker, "no overlay on the empty slot")
+	T.isTrue(Button(world, 0, 2).SuppleBagMarker ~= nil, "marked slot keeps its overlay")
+end)
+
 T.test("/mark debug enumerates each frame's own buttons", function()
 	local world, ns = Setup(MakeBags())
 

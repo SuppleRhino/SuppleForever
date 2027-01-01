@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.5
+- Fixed empty bag slots inheriting marks: a button whose own slot is empty no
+  longer falls back to another bag, so marking one item can no longer light up
+  the same column in rows whose slots are empty.
+
 ## 1.9.0
 - Added a projected balance on the bag window's money row (bottom-left): your
   gold after selling everything marked Junk, at vendor prices for full stacks.

@@ -178,6 +178,30 @@ local function GetIdentity(button)
 	if type(slot) ~= "number" or slot < 1 then
 		return nil
 	end
+	-- The bagid attribute is the only per-button truth on the combined bag
+	-- frame: GetBagID() falls back to the parent's ID, which is identical for
+	-- every pooled button, and fallback bags would make empty slots inherit
+	-- the mark of whatever item sits at the same slot index in another bag.
+	local attrBag = button.GetAttribute and SafeCall(button.GetAttribute, button, "bagid") or nil
+	if attrBag ~= nil then
+		local info = type(C_Container) == "table" and C_Container.GetContainerItemInfo
+			and SafeCall(C_Container.GetContainerItemInfo, attrBag, slot) or nil
+		if type(info) ~= "table" or not info.itemID then
+			return nil
+		end
+		local location = ItemLocation and SafeCall(function()
+			return ItemLocation:CreateFromBagAndSlot(attrBag, slot)
+		end) or nil
+		local guid = location and C_Item and SafeCall(C_Item.GetItemGUID, location) or nil
+		if type(guid) ~= "string" or guid == "" then
+			-- Forever can withhold item GUIDs from addons; fall back to a
+			-- per-character bag:slot key so tagging still works.
+			guid = "bag:" .. attrBag .. ":" .. slot
+		end
+		return attrBag, slot, info, guid, location, guid
+	end
+	-- Attribute unavailable (should not happen on Forever's bag frames):
+	-- legacy fallback, keeping the first candidate whose slot holds an item.
 	local candidates, seen = {}, {}
 	local function addBag(value)
 		if type(value) == "number" and value >= -2
