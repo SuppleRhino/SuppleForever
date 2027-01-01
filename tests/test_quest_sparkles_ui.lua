@@ -23,7 +23,7 @@ local function HasSparkle(UI, unit)
 end
 
 local function GlintTexture(sparkle)
-	return sparkle.glints[1]:GetTexture()
+	return sparkle.glints[1].texture:GetTexture()
 end
 
 local function CountSparkles(UI)
@@ -63,12 +63,13 @@ T.test("lights up hostile quest-related nameplates with native sparkles", functi
 
 	local sparkle = UI.GetSparkles().grunt
 	T.equal(sparkle:GetParent(), gruntPlate)
-	T.equal(#sparkle.glints, 3, "subtle three-glint cluster")
+	T.equal(#sparkle.glints, 7, "seven independent twinkling glints")
 	T.equal(GlintTexture(sparkle), "Interface\\COMMON\\StreamSpark", "native Blizzard spark texture")
-	T.equal(sparkle.glow._atlas, "questlog-quest-glow-yellow", "native quest glow")
-	T.equal(sparkle.glints[1]:_getBlendMode(), "ADD")
-	T.deepEqual({ sparkle.glints[1]._vertexColor[1], sparkle.glints[1]._vertexColor[2],
-		sparkle.glints[1]._vertexColor[3] }, { 1, 0.82, 0 }, "Blizzard's quest gold")
+	T.equal(sparkle.glints[1].texture:_getBlendMode(), "ADD")
+	T.equal(sparkle.glints[1].tint:GetTexture(), "Interface\\COMMON\\StreamSpark")
+	T.equal(sparkle.glints[1].tint:_getBlendMode(), "BLEND", "tint layer under additive glow")
+	T.deepEqual({ sparkle.glints[1].texture._vertexColor[1], sparkle.glints[1].texture._vertexColor[2],
+		sparkle.glints[1].texture._vertexColor[3] }, { 1, 0.82, 0 }, "Blizzard's quest gold")
 	T.isTrue(sparkle:IsShown())
 	T.isTrue(UI.GetSparkles().boar:GetParent() == boarPlate)
 	T.isFalse(scoutPlate == gruntPlate)
@@ -113,7 +114,10 @@ T.test("releases sparkles when nameplates disappear and animates without CVar wr
 	-- Run one animation tick via the driver's OnUpdate script.
 	local update = UI.GetState().driver:GetScript("OnUpdate")
 	update(UI.GetState().driver, 0.2)
-	T.isTrue(type(sparkle.glints[1]:GetAlpha()) == "number", "glints animate")
+	local glint = sparkle.glints[1]
+	T.isTrue(type(glint.texture._rotation) == "number", "glints rotate")
+	T.isTrue(type(glint.texture._vertexColor[4]) == "number", "glints fade")
+	T.isTrue(sparkle.appear > 0, "sparkle fades in")
 
 	Fake.RemoveNamePlate(world, "bandit")
 	T.isFalse(HasSparkle(UI, "bandit"))

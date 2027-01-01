@@ -9,17 +9,19 @@ local UI = {}
 QuestSparkles.UI = UI
 
 local POOL_SIZE = 24
-local GLINT_COUNT = 3
--- Blizzard's own classic gold spark (SecureUIPanelTemplates.xml) and quest
--- highlight glow, rather than an orbiting ring of generic cooldown stars.
-local GLINT_TEXTURE = "Interface\\COMMON\\StreamSpark"
-local GLOW_ATLAS = "questlog-quest-glow-yellow"
+local GLINT_COUNT = 7
+-- Blizzard's own classic gold spark (SecureUIPanelTemplates.xml). Each glint
+-- twinkles independently: random position in a flattened disc, lifetime,
+-- rotation, scale pulse and upward drift, like the game's quest loot effect.
+local SPARK_TEXTURE = "Interface\\COMMON\\StreamSpark"
 local GOLD = { 1, 0.82, 0 }
+local FADE_IN = 0.3
 local SCAN_INTERVAL = 0.15
-local PLATE_OFFSET_Y = -36
-local GLOW_SIZE = 48
+local PLATE_OFFSET_Y = -40
+local SPREAD = 40
 local GLINT_SIZE = 18
-local GLINT_STARTS = { { -9, 6 }, { 9, 7 }, { 0, -7 } }
+local TINT_SCALE = 1.15
+local TINT_ALPHA = 0.35
 
 local source = {
 	GetNumQuestLogEntries = function() return C_QuestLog.GetNumQuestLogEntries() end,
@@ -80,34 +82,47 @@ local state = {
 	created = 0,
 }
 
+local function Respawn(glint, now)
+	local angle = math.random() * math.pi * 2
+	local reach = math.sqrt(math.random())
+	glint.x = math.cos(angle) * reach * SPREAD
+	glint.y = math.sin(angle) * reach * SPREAD * 0.75
+	glint.life = 0.6 + 0.8 * math.random()
+	glint.scale = 0.5 + 0.7 * math.random()
+	glint.angle = math.random() * math.pi * 2
+	glint.turn = (math.random() - 0.5) * 2
+	glint.age = now and 0 or (-0.4 * math.random())
+end
+
 local function CreateSparkleFrame()
 	local frame = CreateFrame("Frame", nil, UIParent)
-	frame:SetSize(GLOW_SIZE, GLOW_SIZE)
+	frame:SetSize(1, 1)
 	frame:EnableMouse(false)
 	frame:Hide()
-
-	local glow = frame:CreateTexture(nil, "ARTWORK")
-	glow:SetSize(GLOW_SIZE, GLOW_SIZE)
-	glow:SetPoint("CENTER", frame, "CENTER", 0, 0)
-	local ok = pcall(glow.SetAtlas, glow, GLOW_ATLAS, true)
-	if not ok then
-		glow:SetTexture(GLINT_TEXTURE)
-	end
-	glow:SetBlendMode("ADD")
-	glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.3)
-	frame.glow = glow
-
+	frame.appear = 0
 	frame.glints = {}
 	for i = 1, GLINT_COUNT do
 		local texture = frame:CreateTexture(nil, "OVERLAY")
-		texture:SetSize(GLINT_SIZE, GLINT_SIZE)
-		texture:SetTexture(GLINT_TEXTURE)
+		texture:SetTexture(SPARK_TEXTURE)
 		texture:SetBlendMode("ADD")
-		texture:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
-		texture:SetPoint("CENTER", frame, "CENTER", GLINT_STARTS[i][1], GLINT_STARTS[i][2])
-		frame.glints[i] = texture
+		texture:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0)
+		if texture.SetSnapToPixelGrid then
+			texture:SetSnapToPixelGrid(false)
+		end
+		if texture.SetTexelSnappingBias then
+			texture:SetTexelSnappingBias(0)
+		end
+
+		local tint = frame:CreateTexture(nil, "ARTWORK")
+		tint:SetTexture(SPARK_TEXTURE)
+		tint:SetBlendMode("BLEND")
+		tint:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0)
+		tint:SetPoint("CENTER", texture, "CENTER", 0, 0)
+
+		local glint = { texture = texture, tint = tint }
+		Respawn(glint, false)
+		frame.glints[i] = glint
 	end
-	frame.phase = (state.created % 7) * 0.7
 	state.created = state.created + 1
 	return frame
 end
@@ -241,26 +256,44 @@ local function ScanVisible()
 end
 UI.Scan = ScanVisible
 
-local function Animate(frame, now)
-	local phase = frame.phase
-	frame.glow:SetAlpha(0.22 + 0.14 * math.sin(now * 2.1 + phase))
-	for i, texture in ipairs(frame.glints) do
-		local base = GLINT_STARTS[i]
-		local x = base[1] + 2.0 * math.sin(now * 1.7 + i + phase)
-		local y = base[2] + 2.5 * math.cos(now * 1.4 + i * 1.3 + phase)
-		texture:SetPoint("CENTER", frame, "CENTER", x, y)
-		texture:SetAlpha(0.4 + 0.45 * math.abs(math.sin(now * 2.3 + i * 1.6 + phase)))
+local function Animate(frame, elapsed)
+	if elapsed > 0.1 then
+		elapsed = 0.1
+	end
+	frame.appear = math.min(frame.appear + elapsed / FADE_IN, 1)
+	local alpha = frame.appear
+	for _, glint in ipairs(frame.glints) do
+		glint.age = glint.age + elapsed
+		if glint.age >= glint.life then
+			Respawn(glint, true)
+		end
+		local shine = glint.age > 0 and math.sin(math.pi * glint.age / glint.life) or 0
+		local texture = glint.texture
+		texture:SetPoint("CENTER", frame, "CENTER", glint.x, glint.y + 8 * math.max(glint.age, 0))
+		local size = math.max(GLINT_SIZE * glint.scale * (0.35 + 0.65 * shine), 0.01)
+		texture:SetSize(size, size)
+		local rotation = glint.angle + glint.turn * math.max(glint.age, 0)
+		if texture.SetRotation then
+			texture:SetRotation(rotation)
+		end
+		texture:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], math.min(alpha * shine, 1))
+
+		local tint = glint.tint
+		tint:SetSize(size * TINT_SCALE, size * TINT_SCALE)
+		if tint.SetRotation then
+			tint:SetRotation(rotation)
+		end
+		tint:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], math.min(alpha * shine * TINT_ALPHA, 1))
 	end
 end
 
 local function OnUpdate(self, elapsed)
 	state.elapsed = state.elapsed + elapsed
-	local now = state.elapsed
-	for unit, frame in pairs(state.active) do
-		Animate(frame, now)
+	for _, frame in pairs(state.active) do
+		Animate(frame, elapsed)
 	end
-	if state.scanAt and now >= state.scanAt then
-		state.scanAt = now + SCAN_INTERVAL
+	if state.scanAt and state.elapsed >= state.scanAt then
+		state.scanAt = state.elapsed + SCAN_INTERVAL
 		ScanVisible()
 	end
 end

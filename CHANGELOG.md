@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.1
+- Rebuilt the quest-enemy sparkle as seven independently twinkling Blizzard
+  `Interface\COMMON\StreamSpark` glints (random respawn in a flattened disc,
+  rotation, scale pulse, upward drift and fade, with an additive glow plus tint
+  layer), matching the standard quest-sparkle motion without touching engine
+  loot sparkle or soft-target CVars.
+
 ## 1.4.0
 - Added an AddOns settings page under **Game Settings > AddOns > SuppleForever**
   with toggles to turn features off individually, saved in

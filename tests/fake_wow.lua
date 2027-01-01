@@ -594,6 +594,10 @@ function methods:SetBlendMode(mode)
 	self._blendMode = mode
 end
 
+function methods:SetRotation(angle)
+	self._rotation = angle
+end
+
 function methods:_getBlendMode()
 	return self._blendMode
 end
