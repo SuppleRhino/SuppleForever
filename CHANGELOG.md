@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.7
+- Added `/sf status`: prints the loaded version, whether each feature module
+  initialised, whether the `/jm` handler and cycle button exist, and what the
+  live bag frames expose (shown state, EnumerateItems, tag holders).
+
 ## 1.7.6
 - Bag marking now follows JunkMarker's lifecycle exactly: secure binding,
   cycle button and 0.15s ticker are created at PLAYER_LOGIN, not during file

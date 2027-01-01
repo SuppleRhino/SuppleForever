@@ -55,7 +55,31 @@ SlashCmdList["SUPPLEFOREVER"] = function(input)
 	local auctionOn = not options or options.IsEnabled("auction")
 	local trackerOn = not options or options.IsEnabled("tracker")
 	local plannerOn = not options or options.IsEnabled("planner")
-	if cmd == "scan" then
+	if cmd == "status" then
+		print("|cffffd100SuppleForever|r: status")
+		print("  version: " .. tostring(root.Stonks and root.Stonks.VERSION))
+		print("  BagMarkers_UI loaded: " .. tostring(root.BagMarkers ~= nil
+			and root.BagMarkers.UI ~= nil))
+		print("  /jm handler: " .. tostring(type(SlashCmdList.SUPPLEBAGMARKERS)))
+		print("  cycle button: " .. tostring(_G.SuppleBagCycleButton ~= nil))
+		print("  quick buttons: " .. tostring(_G.SuppleQuickActionReloadButton ~= nil))
+		local bags = _G.SuppleBagsDB
+		local marks = 0
+		if bags and bags.marks then
+			for _ in pairs(bags.marks) do marks = marks + 1 end
+		end
+		print("  marks saved: " .. tostring(marks) .. " key: " .. tostring(bags and bags.key))
+		local frame1 = _G.ContainerFrame1
+		print("  ContainerFrame1: " .. tostring(frame1 ~= nil)
+			.. " shown=" .. tostring(frame1 and frame1:IsShown())
+			.. " EnumerateItems=" .. tostring(frame1 and type(frame1.EnumerateItems))
+			.. " tagHolder=" .. tostring(frame1 and frame1.SuppleTagButtons ~= nil))
+		local combined = _G.ContainerFrameCombinedBags
+		print("  CombinedBags: " .. tostring(combined ~= nil)
+			.. " shown=" .. tostring(combined and combined:IsShown())
+			.. " tagHolder=" .. tostring(combined and combined.SuppleTagButtons ~= nil))
+		return
+	elseif cmd == "scan" then
 		if auctionOn and Stonks.UI and Stonks.UI.Show then Stonks.UI.Show() end
 		if auctionOn and Stonks.Scanner and Stonks.Scanner.Start then Stonks.Scanner.Start() end
 	elseif cmd == "list" then
