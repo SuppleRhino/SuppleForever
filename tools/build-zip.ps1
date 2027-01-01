@@ -8,7 +8,7 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 if (-not $Version) {
-	$Version = (Select-String -Path "SuppleCrafter.toc" -Pattern '^## Version:\s*(.+)$').Matches[0].Groups[1].Value.Trim()
+	$Version = (Select-String -Path "SuppleForever.toc" -Pattern '^## Version:\s*(.+)$').Matches[0].Groups[1].Value.Trim()
 }
 
 $dirty = git status --porcelain --untracked-files=normal
