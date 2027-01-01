@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.4
+- Fixed the real bag-marking blocker: Forever's
+  `BaseContainerFrameMixin:EnumerateItems()` returns `ipairs(self.Items)`,
+  yielding `(index, ItemButton)`. Iterating only the first value gave us index
+  numbers instead of buttons, so no hover hooks, overlays, SPACE binding or
+  auto-sell ever attached. Now consumes `(index, button)` exactly as
+  JunkMarker does.
+
 ## 1.7.3
 - Added the supplied 64x64 cog-and-sword `Icon.tga` as the add-on icon in the
   AddOns list.

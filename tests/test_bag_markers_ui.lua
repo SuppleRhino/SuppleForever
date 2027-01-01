@@ -68,6 +68,17 @@ end
 
 T.suite("Bag markers UI")
 
+T.test("fake bag frames match Forever's EnumerateItems() index, button iterator", function()
+	local world, ns = Setup(MakeBags())
+	local seen = 0
+	for _, button in _G.ContainerFrame1:EnumerateItems() do
+		T.equal(type(button), "table", "second iterator value is the ItemButton")
+		T.isTrue(type(button.GetBagID) == "function" and type(button.GetID) == "function")
+		seen = seen + 1
+	end
+	T.equal(seen, 4)
+end)
+
 T.test("hover + SPACE cycles junk, auction and crafting with native icons", function()
 	local opts = MakeBags()
 	local world, ns = Setup(opts)

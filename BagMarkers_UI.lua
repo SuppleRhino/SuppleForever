@@ -101,17 +101,13 @@ UI.GetContainers = Containers
 local function EachButton(callback, shownOnly)
 	for _, container in ipairs(Containers()) do
 		if not shownOnly or container:IsShown() then
-			-- Forever's EnumerateItems() returns a table of ItemButtons
-			-- (JunkMarker uses `for _, button in container:EnumerateItems() do`).
-			local listed = type(container.EnumerateItems) == "function"
-				and SafeCall(container.EnumerateItems, container) or nil
-			if type(listed) == "table" then
-				for _, button in pairs(listed) do
-					callback(button)
-				end
-			elseif type(listed) == "function" then
-				for button in listed do
-					callback(button)
+			-- Forever's BaseContainerFrameMixin:EnumerateItems() returns
+			-- ipairs(self.Items), yielding (index, ItemButton).
+			if type(container.EnumerateItems) == "function" then
+				for _, button in container:EnumerateItems() do
+					if type(button) == "table" then
+						callback(button)
+					end
 				end
 			elseif type(container.Items) == "table" then
 				for _, button in ipairs(container.Items) do

@@ -331,7 +331,7 @@ function methods:IsMouseOver()
 end
 
 function methods:EnumerateItems()
-	return self.Items or {}
+	return ipairs(self.Items or {})
 end
 
 function methods:GetScript(name)
