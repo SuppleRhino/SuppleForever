@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0
+- Added a projected balance on the bag window's money row (bottom-left): your
+  gold after selling everything marked Junk, at vendor prices for full stacks.
+  An asterisk means some item prices are still loading.
+
 ## 1.8.4
 - Fixed column linking: marking one bag item also marked every item above and
   below it. Two causes on the combined bag frame: the mark-key candidate list

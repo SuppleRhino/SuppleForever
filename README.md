@@ -2,11 +2,11 @@
 
 A World of Warcraft: Forever add-on (Interface `16001`) that combines auction
 profit rankings, a crafting materials tracker, a talent planner, quest-target
-highlights, bag item markers and quick actions in one add-on. Version 1.8.4.
+highlights, bag item markers and quick actions in one add-on. Version 1.9.0.
 
 ## Install
 
-Unzip `SuppleForever-1.8.4.zip` into your Forever client's `Interface\AddOns`
+Unzip `SuppleForever-1.9.0.zip` into your Forever client's `Interface\AddOns`
 folder so you get `AddOns\SuppleForever\SuppleForever.toc`, then `/reload` and
 tick **SuppleForever** at character select. If you used the old SuppleStonks or
 SuppleCrafter add-ons, remove those folders so you do not get duplicate buttons.
@@ -59,7 +59,9 @@ strike (Junk), a gold coin (Auction) or an anvil (Crafting).
 
 Items marked **Junk** are sold automatically when you open a merchant, even if
 your bags are closed at the time. Favourites, quest items and anything the game
-protects are never sold.
+protects are never sold. The bottom-left of the bag window shows what your gold
+will be once everything marked Junk is sold (vendor prices, full stacks; an
+asterisk means item prices are still loading).
 
 ## Quick actions
 

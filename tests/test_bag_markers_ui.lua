@@ -302,6 +302,28 @@ T.test("same-column buttons resolve distinct keys (no column linking)", function
 	T.isTrue(key0 ~= key1, "same-column items must not share a key")
 end)
 
+T.test("projects post-junk gold on the bag money row", function()
+	local opts = MakeBags()
+	opts.bagsDB = { marks = { ["Item-1"] = "junk" }, autoSell = true }
+	local world, ns = Setup(opts)
+	Fake.FireEvent(world, "PLAYER_MONEY")
+	local frame = _G.ContainerFrame1
+	T.isTrue(frame:IsShown(), "backpack frame shown")
+	local text = frame.SuppleProjection
+	T.isTrue(text ~= nil, "projection text created")
+	-- fake GetMoney returns 1000000 (100g), item price 12 -> 1000012 copper
+	T.equal(text:GetText(), "After junk: m1000012")
+	local point, relativeTo = text:GetPoint(1)
+	T.equal(point, "BOTTOMLEFT", "anchored to the bag window's bottom-left")
+	T.isTrue(relativeTo == frame, "anchored to the bag frame itself")
+
+	-- Removing the mark returns the projection to plain current money.
+	opts.bagsDB.marks["Item-1"] = nil
+	Fake.FireEvent(world, "BAG_UPDATE")
+	Fake.FireEvent(world, "PLAYER_MONEY")
+	T.equal(frame.SuppleProjection:GetText(), "After junk: m1000000")
+end)
+
 T.test("identity falls back to the secure bagid attribute for combined bags", function()
 	local world, ns = Setup(MakeBags())
 	local button = Button(world, 0, 1)

@@ -31,6 +31,7 @@ local KNOWN_EVENTS = {
 	TRADE_SKILL_DATA_SOURCE_CHANGED = true,
 	NEW_RECIPE_LEARNED = true,
 	PLAYER_MONEY = true,
+	GET_ITEM_INFO_RECEIVED = true,
 	BANKFRAME_OPENED = true,
 	AUCTION_HOUSE_SHOW = true,
 	AUCTION_HOUSE_CLOSED = true,
@@ -933,6 +934,9 @@ function Fake.New(opts)
 	_G.RegisterStateDriver = function() end
 	_G.GetCurrentKeyBoardFocus = function() end
 	_G.GetBindingText = function(key) return key or "" end
+	_G.GetMoneyString = function(copper)
+		return "m" .. tostring(copper)
+	end
 	_G.GetCursorPosition = function()
 		return world.cursorX or 0, world.cursorY or 0
 	end

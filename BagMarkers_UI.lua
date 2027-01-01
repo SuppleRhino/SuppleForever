@@ -20,6 +20,7 @@ local JUNK_GREY = { 0.25, 0.25, 0.25, 0.3 }
 local GOLD = { 1, 0.82, 0, 1 }
 local MARKER_SIZE = 14
 local REFRESH_INTERVAL = 0.15
+local projection = {}
 
 local db
 local enabled = true
@@ -31,7 +32,7 @@ local bindingOwner, cycleButton, hoveredButton, refreshTicker
 local loginSeen = false
 local registeredButtons = setmetatable({}, { __mode = "k" })
 local lastCycle = {}
-local CycleMark, RefreshBags, GetKeyForSlot
+local CycleMark, RefreshBags, GetKeyForSlot, UpdateProjection
 
 local function ModifierHeld()
 	if not enabled or InCombatLockdown and InCombatLockdown() then
@@ -334,8 +335,61 @@ RefreshBags = function()
 		UpdateButton(button)
 	end, true)
 	UpdateHoverBinding()
+	UpdateProjection()
 end
 UI.RefreshBags = RefreshBags
+
+-- Projected balance: what your gold becomes after selling everything marked
+-- Junk, anchored just left of the bag's money display.
+local function FormatMoney(copper)
+	if type(GetMoneyString) == "function" then
+		return GetMoneyString(copper)
+	end
+	local gold = floor(copper / 10000)
+	local silver = floor((copper % 10000) / 100)
+	local part = copper % 100
+	return string.format("%dg %ds %dc", gold, silver, part)
+end
+
+UpdateProjection = function()
+	if not enabled then
+		return
+	end
+	local junkTotal, pending = 0, false
+	ForEachBagItem(function(bag, slot, info, key)
+		if db.marks[key] == "junk" then
+			local price = select(11, C_Item.GetItemInfo(info.hyperlink or info.itemID))
+			if type(price) == "number" then
+				junkTotal = junkTotal + price * (info.stackCount or 1)
+			else
+				pending = true
+				if type(C_Item) == "table" and C_Item.RequestLoadItemDataByID then
+					pcall(C_Item.RequestLoadItemDataByID, info.itemID)
+				end
+			end
+		end
+	end)
+	for _, name in ipairs({ "ContainerFrame1", "ContainerFrameCombinedBags" }) do
+		local bagFrame = _G[name]
+		if type(bagFrame) == "table" and bagFrame:IsShown() then
+			local text = projection[bagFrame]
+			if not text then
+				text = bagFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+				text:SetPoint("BOTTOMLEFT", bagFrame, "BOTTOMLEFT", 10, 2)
+				text:SetPoint("BOTTOMRIGHT", bagFrame.MoneyFrame, "BOTTOMLEFT", -8, 2)
+				text:SetTextColor(1, 0.82, 0, 1)
+				text:SetShadowColor(0, 0, 0, 1)
+				text:SetShadowOffset(1, -1)
+				text:SetJustifyH("LEFT")
+				projection[bagFrame] = text
+			end
+			text:SetText("After junk: " .. FormatMoney(GetMoney() + junkTotal)
+				.. (pending and " *" or ""))
+			bagFrame.SuppleProjection = text
+		end
+	end
+end
+UI.UpdateProjection = UpdateProjection
 
 CycleMark = function(guid)
 	local now = GetTime and GetTime() or 0
@@ -501,6 +555,8 @@ local EVENTS = {
 	"BAG_OPEN",
 	"BAG_UPDATE",
 	"BAG_UPDATE_DELAYED",
+	"PLAYER_MONEY",
+	"GET_ITEM_INFO_RECEIVED",
 	"MERCHANT_SHOW",
 	"MERCHANT_CLOSED",
 	"PLAYER_REGEN_ENABLED",
