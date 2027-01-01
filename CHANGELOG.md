@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.1
+- Fixed tagging that still silently failed: Forever can withhold item GUIDs
+  from addons (`C_Item.GetItemGUID` returned nil for a valid bag slot in your
+  debug output), and marks were keyed by GUID. Marks now fall back to a
+  per-character `bag:slot` key when the GUID is unavailable. Note: a mark does
+  not follow an item if you move it to another slot while the GUID is withheld.
+
 ## 1.8.0
 - Fixed item identity on the combined bag frame: Blizzard's
   `ContainerFrameItemButtonMixin:SetBagID` only writes a secure `bagid`

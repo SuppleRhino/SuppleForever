@@ -166,7 +166,12 @@ local function GetIdentity(button)
 		if type(info) == "table" and info.itemID then
 			local location = ItemLocation and SafeCall(ItemLocation.CreateFromBagAndSlot, bag, slot) or nil
 			local guid = location and C_Item and SafeCall(C_Item.GetItemGUID, location) or nil
-			return bag, slot, info, guid, location
+			if type(guid) ~= "string" or guid == "" then
+				-- Forever can withhold item GUIDs from addons; fall back to a
+				-- per-character bag:slot key so tagging still works.
+				guid = "bag:" .. bag .. ":" .. slot
+			end
+			return bag, slot, info, guid, location, guid
 		end
 	end
 	return nil
@@ -212,8 +217,8 @@ local function UpdateButton(button)
 	if not enabled or type(button) ~= "table" then
 		return
 	end
-	local _, _, info, guid = GetIdentity(button)
-	local mark = guid and db.marks[guid] or nil
+	local _, _, info, guid, _, key = GetIdentity(button)
+	local mark = key and db.marks[key] or nil
 	local overlay = guid and EnsureOverlay(button) or button.SuppleBagMarker
 	if overlay then
 		overlay.grey:SetShown(mark == "junk")
@@ -242,8 +247,8 @@ local function UpdateHoverBinding()
 	if GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() then
 		return
 	end
-	local _, _, _, guid = GetIdentity(hoveredButton)
-	if guid then
+	local _, _, _, _, _, key = GetIdentity(hoveredButton)
+	if key then
 		pcall(SetOverrideBindingClick, bindingOwner, true, db.key,
 			"SuppleBagCycleButton", "LeftButton")
 	end
@@ -315,18 +320,18 @@ local function RegisterButton(button)
 		if mouseButton ~= "LeftButton" or not enabled then
 			return
 		end
-		local _, _, _, guid = GetIdentity(owner)
-		if not guid then
+		local _, _, _, _, _, key = GetIdentity(owner)
+		if not key then
 			return
 		end
 		if pendingTag then
 			local category = pendingTag
 			pendingTag = nil
 			UpdateTagButtons()
-			ApplyTag(guid, category)
+			ApplyTag(key, category)
 			button._supplementClearCursor = true
 		elseif ModifierHeld() then
-			CycleMark(guid)
+			CycleMark(key)
 			button._supplementClearCursor = true
 		end
 	end)
@@ -462,9 +467,9 @@ local function InstallSecure()
 			if not enabled or not hoveredButton or not hoveredButton:IsMouseOver() then
 				return
 			end
-			local _, _, _, guid = GetIdentity(hoveredButton)
-			if guid then
-				CycleMark(guid)
+			local _, _, _, _, _, key = GetIdentity(hoveredButton)
+			if key then
+				CycleMark(key)
 			end
 		end)
 	end
@@ -520,9 +525,9 @@ local function SellNext()
 	end
 	local selected
 	EachButton(function(button)
-		local bag, slot, info, guid = GetIdentity(button)
-		if bag and sale.candidates[guid] and db.marks[guid] == "junk"
-			and (sale.tries[guid] or 0) < 3 then
+		local bag, slot, info, _, _, key = GetIdentity(button)
+		if bag and sale.candidates[key] and db.marks[key] == "junk"
+			and (sale.tries[key] or 0) < 3 then
 			sale.found = true
 			if not selected and not info.isLocked then
 				local price = select(11, C_Item.GetItemInfo(info.hyperlink or info.itemID))
@@ -539,11 +544,11 @@ local function SellNext()
 							isQuestItem = quest and (quest.isQuestItem or quest.questID ~= nil),
 							refundable = purchase and purchase.refundSeconds and purchase.refundSeconds > 0,
 						}
-						local ok = Core.ShouldSell(db.marks[guid], item, context)
+						local ok = Core.ShouldSell(db.marks[key], item, context)
 						if ok then
-							selected = { bag = bag, slot = slot, guid = guid }
+							selected = { bag = bag, slot = slot, key = key }
 						elseif item.isQuestItem or item.refundable or info.hasNoValue then
-							sale.candidates[guid] = nil
+							sale.candidates[key] = nil
 						end
 					else
 						sale.candidates[guid] = nil
@@ -553,7 +558,7 @@ local function SellNext()
 		end
 	end, true)
 	if selected then
-		sale.tries[selected.guid] = (sale.tries[selected.guid] or 0) + 1
+		sale.tries[selected.key] = (sale.tries[selected.key] or 0) + 1
 		C_Container.UseContainerItem(selected.bag, selected.slot)
 		RefreshBags()
 	elseif not sale.found then
@@ -572,9 +577,9 @@ local function StartSelling()
 	end
 	local candidates = {}
 	EachButton(function(button)
-		local _, _, _, guid = GetIdentity(button)
-		if guid and db.marks[guid] == "junk" then
-			candidates[guid] = true
+		local _, _, _, _, _, key = GetIdentity(button)
+		if key and db.marks[key] == "junk" then
+			candidates[key] = true
 		end
 	end, true)
 	if not next(candidates) then
