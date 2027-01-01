@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.1
+- Added `/jm debug` to print the bag frames, item buttons, tags and item
+  identities the add-on actually sees in-game, so mismatches can be diagnosed.
+
 ## 1.7.0
 - Added three small tag buttons to the backpack title bar (silver strike for
   Junk, gold coin for Auction, anvil for Crafting). Click a tag button, then

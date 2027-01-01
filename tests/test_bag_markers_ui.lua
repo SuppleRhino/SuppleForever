@@ -266,4 +266,12 @@ T.test("backpack tag buttons arm direct click-to-tag without any keybind", funct
 	T.equal(_G.SuppleBagsDB.marks["Item-3"], "crafting")
 	T.equal(Button(world, 0, 3).SuppleBagMarker.icon:GetTexture(),
 		"Interface\\Icons\\Trade_BlackSmithing", "anvil marker shown")
+
+	Fake.WithPrintCapture(world, function()
+		_G.SlashCmdList["SUPPLEBAGMARKERS"]("debug")
+	end)
+	local output = table.concat(world.prints, "\n")
+	T.contains(output, "bag debug:")
+	T.contains(output, "ContainerFrame1")
+	T.contains(output, "EnumerateItems=")
 end)

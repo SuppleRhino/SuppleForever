@@ -73,6 +73,14 @@ LoadDB()
 UI.LoadDB = LoadDB
 UI.GetDB = function() return db end
 
+local function CountMarks()
+	local count = 0
+	for _ in pairs(db.marks) do
+		count = count + 1
+	end
+	return count
+end
+
 local function Containers()
 	local list = {}
 	local combined = _G.ContainerFrameCombinedBags
@@ -607,6 +615,34 @@ SlashCmdList["SUPPLEBAGMARKERS"] = function(input)
 			print("|cffffd100SuppleForever|r: Bag marker modifier: " .. db.key .. "+click.")
 		else
 			print("|cffffd100SuppleForever|r: Usage: /jm key alt|ctrl (default ALT).")
+		end
+	elseif action == "debug" then
+		print("|cffffd100SuppleForever|r: bag debug: NUM_CONTAINER_FRAMES=" .. tostring(NUM_CONTAINER_FRAMES)
+			.. " ContainerFrame1=" .. tostring(_G.ContainerFrame1 ~= nil)
+			.. " Combined=" .. tostring(_G.ContainerFrameCombinedBags ~= nil)
+			.. " key=" .. tostring(db.key) .. " pending=" .. tostring(pendingTag)
+			.. " marks=" .. tostring(CountMarks()))
+		for _, container in ipairs(Containers()) do
+			local seen, first = 0, nil
+			EachButton(function(button)
+				seen = seen + 1
+				if not first then
+					local bag, slot, info, guid = GetIdentity(button)
+					first = string.format("bag=%s slot=%s item=%s guid=%s overlay=%s",
+						tostring(bag), tostring(slot), tostring(info and info.itemID),
+						tostring(guid), tostring(button.SuppleBagMarker ~= nil))
+				end
+			end, true)
+			print("|cffffd100SuppleForever|r: " .. tostring(container:GetName())
+				.. " shown=" .. tostring(container:IsShown())
+				.. " EnumerateItems=" .. tostring(type(container.EnumerateItems))
+				.. " Items=" .. tostring(type(container.Items) == "table" and #container.Items or 0)
+				.. " tagHolder=" .. tostring(container.SuppleTagButtons ~= nil)
+				.. " visibleButtons=" .. seen .. " first=" .. tostring(first))
+		end
+		if type(C_Container) == "table" and C_Container.GetContainerNumSlots then
+			print("|cffffd100SuppleForever|r: C_Container slots(0)="
+				.. tostring(SafeCall(C_Container.GetContainerNumSlots, 0)))
 		end
 	elseif action == "settings" or action == "options" then
 		if root.Options and root.Options.OpenSettings then
