@@ -340,6 +340,7 @@ end)
 
 T.test("empty slots do not inherit marks from other bags at the same slot index", function()
 	local opts = MakeBags()
+	opts.bagSlots[1] = 4
 	local world, ns = Setup(opts)
 	local button = Button(world, 1, 2)
 	-- Combined-bag style: per-button bagid attribute, empty own slot.

@@ -431,6 +431,7 @@ CycleMark = function(guid)
 	return nextMark
 end
 UI.CycleMark = CycleMark
+UI.ApplyTag = ApplyTag
 
 
 
