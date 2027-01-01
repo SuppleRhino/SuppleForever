@@ -79,6 +79,20 @@ T.test("fake bag frames match Forever's EnumerateItems() index, button iterator"
 	T.equal(seen, 4)
 end)
 
+T.test("hidden uninitialised bag frames do not break bag refresh", function()
+	local world, ns = Setup(MakeBags())
+	local hidden = _G.ContainerFrame7
+	hidden:Hide()
+	hidden.Items = nil
+	hidden.EnumerateItems = function(self)
+		return ipairs(self.Items)
+	end
+	ns.BagMarkers.UI.RefreshBags()
+	Hover(world, 0, 1)
+	SpaceMark(world)
+	T.equal(_G.SuppleBagsDB.marks["Item-1"], "junk", "refresh and marking survive hidden frames")
+end)
+
 T.test("hover + SPACE cycles junk, auction and crafting with native icons", function()
 	local opts = MakeBags()
 	local world, ns = Setup(opts)

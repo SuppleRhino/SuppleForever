@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.5
+- Restored JunkMarker's `IsShown()` guard around `EnumerateItems()` and
+  protected the enumeration with `pcall`: hidden bag frames with uninitialised
+  `Items` previously made `ipairs(nil)` error and killed the refresh ticker.
+- Installation now completes before being marked done, retries out of combat,
+  and attaches the title-bar tag buttons from the 0.15s refresh ticker.
+
 ## 1.7.4
 - Fixed the real bag-marking blocker: Forever's
   `BaseContainerFrameMixin:EnumerateItems()` returns `ipairs(self.Items)`,

@@ -100,13 +100,16 @@ UI.GetContainers = Containers
 
 local function EachButton(callback, shownOnly)
 	for _, container in ipairs(Containers()) do
+		-- JunkMarker only enumerates shown bags; hidden frames may not have
+		-- initialised Items yet and ipairs(nil) would kill the refresh ticker.
 		if not shownOnly or container:IsShown() then
-			-- Forever's BaseContainerFrameMixin:EnumerateItems() returns
-			-- ipairs(self.Items), yielding (index, ItemButton).
 			if type(container.EnumerateItems) == "function" then
-				for _, button in container:EnumerateItems() do
-					if type(button) == "table" then
-						callback(button)
+				local ok, iter, state, initial = pcall(container.EnumerateItems, container)
+				if ok and type(iter) == "function" then
+					for _, button in iter, state, initial do
+						if type(button) == "table" then
+							callback(button)
+						end
 					end
 				end
 			elseif type(container.Items) == "table" then
@@ -307,8 +310,6 @@ RefreshBags = function()
 	end
 	EachButton(function(button)
 		RegisterButton(button)
-	end, false)
-	EachButton(function(button)
 		UpdateButton(button)
 	end, true)
 	UpdateHoverBinding()
@@ -410,25 +411,32 @@ local function Install()
 	if installed or InCombatLockdown and InCombatLockdown() then
 		return
 	end
-	installed = true
-	if type(RegisterStateDriver) == "function" then
+	if not bindingOwner and type(RegisterStateDriver) == "function" then
 		bindingOwner = CreateFrame("Frame", nil, UIParent, "SecureHandlerStateTemplate")
 		bindingOwner:SetAttribute("_onstate-combat", "if newstate == 'combat' then self:ClearBindings() end")
 		RegisterStateDriver(bindingOwner, "combat", "[combat] combat; peace")
 	end
-	cycleButton = CreateFrame("Button", "SuppleBagCycleButton", UIParent)
-	cycleButton:RegisterForClicks("AnyUp")
-	cycleButton:SetScript("OnClick", function()
-		if not enabled or not hoveredButton or not hoveredButton:IsMouseOver() then
-			return
-		end
-		local _, _, _, guid = GetIdentity(hoveredButton)
-		if guid then
-			CycleMark(guid)
-		end
-	end)
-	refreshTicker = C_Timer and C_Timer.NewTicker
-		and C_Timer.NewTicker(REFRESH_INTERVAL, RefreshBags)
+	if not cycleButton then
+		cycleButton = CreateFrame("Button", "SuppleBagCycleButton", UIParent)
+		cycleButton:RegisterForClicks("AnyUp")
+		cycleButton:SetScript("OnClick", function()
+			if not enabled or not hoveredButton or not hoveredButton:IsMouseOver() then
+				return
+			end
+			local _, _, _, guid = GetIdentity(hoveredButton)
+			if guid then
+				CycleMark(guid)
+			end
+		end)
+	end
+	if not refreshTicker and C_Timer and C_Timer.NewTicker then
+		refreshTicker = C_Timer.NewTicker(REFRESH_INTERVAL, function()
+			CreateTagButtons()
+			RefreshBags()
+			UpdateHoverBinding()
+		end)
+	end
+	installed = true
 	CreateTagButtons()
 	RefreshBags()
 end
@@ -546,6 +554,9 @@ local EVENTS = {
 }
 
 local function OnEvent(self, event)
+	if not installed then
+		Install()
+	end
 	if event == "MERCHANT_SHOW" then
 		merchantOpen = true
 	elseif event == "MERCHANT_CLOSED" then
