@@ -260,6 +260,20 @@ T.test("/jm key switches the hover binding key", function()
 	T.equal(_G.SuppleBagsDB.marks["Item-1"], "junk", "cycling still works on the new key")
 end)
 
+T.test("identity falls back to the secure bagid attribute for combined bags", function()
+	local world, ns = Setup(MakeBags())
+	local button = Button(world, 0, 1)
+	-- Simulate Forever's combined bag: GetBagID/GetID are unreliable.
+	button.GetBagID = function() return nil end
+	button.bagID = nil
+	button.GetAttribute = function(self, name)
+		if name == "bagid" then return 0 end
+	end
+	-- RefreshBags must still resolve the slot through the attribute fallback.
+	ns.BagMarkers.UI.RefreshBags()
+	T.isTrue(button.SuppleBagMarker ~= nil, "overlay created via attribute fallback")
+end)
+
 T.test("backpack tag buttons arm direct click-to-tag without any keybind", function()
 	local world, ns = Setup(MakeBags())
 	world.keepItemsOnUse = true
@@ -300,6 +314,7 @@ T.test("backpack tag buttons arm direct click-to-tag without any keybind", funct
 	end)
 	local output = table.concat(world.prints, "\n")
 	T.contains(output, "bag debug:")
-	T.contains(output, "ContainerFrame1")
-	T.contains(output, "EnumerateItems=")
+	T.contains(output, "ContainerFrameCombinedBags")
+	T.contains(output, "buttons=")
+	T.contains(output, "withItem=")
 end)

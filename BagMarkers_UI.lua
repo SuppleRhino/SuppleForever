@@ -127,20 +127,52 @@ local function EachButton(callback, shownOnly)
 end
 
 local function GetIdentity(button)
-	if type(button) ~= "table" or type(button.GetBagID) ~= "function"
-		or type(button.GetID) ~= "function" then
+	if type(button) ~= "table" then
 		return nil
 	end
-	local bag, slot = button:GetBagID(), button:GetID()
-	local info = type(C_Container) == "table" and C_Container.GetContainerItemInfo
-		and SafeCall(C_Container.GetContainerItemInfo, bag, slot) or nil
-	if type(info) ~= "table" or not info.itemID then
+	-- Forever's ContainerFrameItemButtonMixin:SetBagID only sets a secure
+	-- attribute, and the combined bag frame itself has no bag ID, so
+	-- GetBagID()/GetID() are not reliable there. Try every source and keep
+	-- the first candidate whose slot actually holds an item.
+	local slot
+	if button.GetID then
+		slot = SafeCall(button.GetID, button)
+	end
+	if type(slot) ~= "number" and button.GetAttribute then
+		slot = SafeCall(button.GetAttribute, button, "slotid")
+	end
+	if type(slot) ~= "number" or slot < 1 then
 		return nil
 	end
-	local location = ItemLocation and SafeCall(ItemLocation.CreateFromBagAndSlot, bag, slot) or nil
-	local guid = location and C_Item and SafeCall(C_Item.GetItemGUID, location) or nil
-	return bag, slot, info, guid, location
+	local candidates = {}
+	local function addBag(value)
+		if type(value) == "number" and value >= -2
+			and value <= (NUM_CONTAINER_FRAMES or 7)
+			and not candidates[value] then
+			candidates[#candidates + 1] = value
+			candidates[value] = true
+		end
+	end
+	addBag(SafeCall(button.GetBagID, button))
+	addBag(button.bagID)
+	addBag(SafeCall(button.GetAttribute, button, "bagid"))
+	local parent = button.GetParent and SafeCall(button.GetParent, button) or nil
+	if parent then
+		addBag(SafeCall(parent.GetID, parent))
+	end
+	for _, bag in ipairs(candidates) do
+		local info = type(C_Container) == "table" and C_Container.GetContainerItemInfo
+			and SafeCall(C_Container.GetContainerItemInfo, bag, slot) or nil
+		if type(info) == "table" and info.itemID then
+			local location = ItemLocation and SafeCall(ItemLocation.CreateFromBagAndSlot, bag, slot) or nil
+			local guid = location and C_Item and SafeCall(C_Item.GetItemGUID, location) or nil
+			return bag, slot, info, guid, location
+		end
+	end
+	return nil
 end
+
+UI.GetIdentity = GetIdentity
 
 local function EnsureOverlay(button)
 	local overlay = button.SuppleBagMarker
@@ -647,22 +679,39 @@ SlashCmdList["SUPPLEBAGMARKERS"] = function(input)
 			.. " key=" .. tostring(db.key) .. " pending=" .. tostring(pendingTag)
 			.. " marks=" .. tostring(CountMarks()))
 		for _, container in ipairs(Containers()) do
-			local seen, first = 0, nil
-			EachButton(function(button)
-				seen = seen + 1
-				if not first then
-					local bag, slot, info, guid = GetIdentity(button)
-					first = string.format("bag=%s slot=%s item=%s guid=%s overlay=%s",
-						tostring(bag), tostring(slot), tostring(info and info.itemID),
-						tostring(guid), tostring(button.SuppleBagMarker ~= nil))
+			-- Enumerate only this container's own buttons so the per-frame
+			-- counts are accurate.
+			local seen, withItem, samples = 0, 0, {}
+			if type(container.EnumerateItems) == "function" then
+				local ok, iter, state, initial = pcall(container.EnumerateItems, container)
+				if ok and type(iter) == "function" then
+					for _, button in iter, state, initial do
+						if type(button) == "table" then
+							seen = seen + 1
+							local bag, slot, info, guid = GetIdentity(button)
+							if bag then
+								withItem = withItem + 1
+								if #samples < 3 then
+									samples[#samples + 1] = string.format(
+										"bag=%s slot=%s item=%s guid=%s GetBagID=%s GetID=%s attr=%s",
+										tostring(bag), tostring(slot), tostring(info.itemID),
+										tostring(guid),
+										tostring(SafeCall(button.GetBagID, button)),
+										tostring(SafeCall(button.GetID, button)),
+										tostring(button.GetAttribute and SafeCall(button.GetAttribute, button, "bagid")))
+								end
+							end
+						end
+					end
 				end
-			end, true)
+			end
 			print("|cffffd100SuppleForever|r: " .. tostring(container:GetName())
 				.. " shown=" .. tostring(container:IsShown())
-				.. " EnumerateItems=" .. tostring(type(container.EnumerateItems))
-				.. " Items=" .. tostring(type(container.Items) == "table" and #container.Items or 0)
-				.. " tagHolder=" .. tostring(container.SuppleTagButtons ~= nil)
-				.. " visibleButtons=" .. seen .. " first=" .. tostring(first))
+				.. " buttons=" .. tostring(seen) .. " withItem=" .. tostring(withItem)
+				.. " tagHolder=" .. tostring(container.SuppleTagButtons ~= nil))
+			for _, sample in ipairs(samples) do
+				print("|cffffd100SuppleForever|r:   " .. sample)
+			end
 		end
 		if type(C_Container) == "table" and C_Container.GetContainerNumSlots then
 			print("|cffffd100SuppleForever|r: C_Container slots(0)="

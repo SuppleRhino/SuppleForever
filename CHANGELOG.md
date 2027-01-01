@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.0
+- Fixed item identity on the combined bag frame: Blizzard's
+  `ContainerFrameItemButtonMixin:SetBagID` only writes a secure `bagid`
+  attribute (never `self.bagID`), and the combined frame has no bag ID of its
+  own, so `GetBagID()` returned nil and every slot resolved to nothing. Item
+  identity now tries GetBagID, the `bagid` attribute, the `bagID` field and the
+  parent frame, keeping the first candidate whose slot holds an item.
+- `/mark debug` now enumerates each frame's own buttons and prints the first
+  three resolved slots with raw GetBagID/GetID/attribute values.
+
 ## 1.7.9
 - Renamed the bag-marker slash command to `/mark` (with `/marks` alias);
   `/jm` belonged to the JunkMarker add-on this feature was inspired by.
