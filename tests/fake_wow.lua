@@ -46,6 +46,14 @@ local KNOWN_EVENTS = {
 	ACTIVE_TALENT_GROUP_CHANGED = true,
 	PLAYER_SPECIALIZATION_CHANGED = true,
 	PLAYER_LEVEL_UP = true,
+	NAME_PLATE_UNIT_ADDED = true,
+	NAME_PLATE_UNIT_REMOVED = true,
+	UNIT_NAME_UPDATE = true,
+	QUEST_ACCEPTED = true,
+	QUEST_LOG_UPDATE = true,
+	QUEST_REMOVED = true,
+	QUEST_TURNED_IN = true,
+	QUEST_OBJECTIVES_CHANGED = true,
 }
 
 local FRAME_KINDS = {
@@ -217,6 +225,10 @@ end
 
 function methods:GetParent()
 	return self._parent
+end
+
+function methods:SetParent(parent)
+	self._parent = parent
 end
 
 function methods:Show()
@@ -560,6 +572,10 @@ function methods:SetTexture(texture)
 	self._colorTexture = nil
 end
 
+function methods:GetTexture()
+	return self._texture
+end
+
 function methods:SetAtlas(atlas, useAtlasSize)
 	self._atlas = atlas
 	self._texture = nil
@@ -576,6 +592,10 @@ end
 
 function methods:SetBlendMode(mode)
 	self._blendMode = mode
+end
+
+function methods:_getBlendMode()
+	return self._blendMode
 end
 
 function methods:AddMaskTexture(mask)
@@ -827,6 +847,10 @@ function Fake.New(opts)
 		secureHooks = {},
 		openProfessionCalls = {},
 		openTradeSkillCalls = {},
+		unitInfo = {},
+		questLog = {},
+		tooltipUnits = {},
+		namePlates = {},
 		lastPopup = nil,
 		popupsShown = 0,
 		triggered = {},
@@ -851,6 +875,10 @@ function Fake.New(opts)
 	_G.C_Traits = nil
 	_G.C_ClassTalents = nil
 	_G.C_Spell = nil
+	_G.C_QuestLog = nil
+	_G.C_TooltipInfo = nil
+	_G.C_NamePlate = nil
+	_G.Enum = { TooltipDataLineType = { QuestObjective = 8 } }
 	_G.PlayerUtil = nil
 	_G.Constants = nil
 	_G.UISpecialFrames = {}
@@ -863,7 +891,29 @@ function Fake.New(opts)
 	_G.GetMoney = function()
 		return world.opts.money or 1000000
 	end
-	_G.UnitName = function()
+	_G.GetTime = function()
+		return world.now or 0
+	end
+	_G.UnitExists = function(unit)
+		return type(unit) == "string" and world.unitInfo[unit] ~= nil
+	end
+	_G.UnitCanAttack = function(a, b)
+		local info = world.unitInfo[b]
+		return info ~= nil and info.hostile == true
+	end
+	_G.UnitIsDeadOrGhost = function(unit)
+		local info = world.unitInfo[unit]
+		return info ~= nil and info.dead == true
+	end
+	_G.UnitGUID = function(unit)
+		local info = world.unitInfo[unit]
+		return info and info.guid
+	end
+	_G.UnitName = function(unit)
+		if type(unit) == "string" and unit ~= "player" then
+			local info = world.unitInfo[unit]
+			return info and info.name or nil
+		end
 		return world.opts.playerName or "Banshee"
 	end
 	_G.GetRealmName = function()
@@ -1476,6 +1526,68 @@ function Fake.InstallPlayerSpells(world, opts)
 
 	world.playerSpells = { frame = frame, talents = talents, mixin = mixin }
 	return world.playerSpells
+end
+
+-- Installs the fake C_QuestLog / C_TooltipInfo / C_NamePlate stack used by
+-- QuestSparkles_UI. world.questLog holds { questID, objectives = { ... } };
+-- world.unitInfo[unit] holds { name, guid, hostile, dead, related }.
+function Fake.InstallQuestWorld(world, opts)
+	opts = opts or {}
+	world.questLog = opts.questLog or {}
+	world.unitInfo = opts.unitInfo or {}
+	world.tooltipUnits = opts.tooltipUnits or {}
+	world.namePlates = {}
+	_G.C_QuestLog = {
+		GetNumQuestLogEntries = function()
+			return #world.questLog
+		end,
+		GetQuestIDForLogIndex = function(index)
+			return world.questLog[index] and world.questLog[index].questID
+		end,
+		GetQuestObjectives = function(questID)
+			for _, quest in ipairs(world.questLog) do
+				if quest.questID == questID then
+					return quest.objectives
+				end
+			end
+			return nil
+		end,
+		UnitIsRelatedToActiveQuest = function(unit)
+			local info = world.unitInfo[unit]
+			return info ~= nil and info.related == true
+		end,
+	}
+	_G.C_TooltipInfo = {
+		GetUnit = function(unit)
+			return world.tooltipUnits[unit]
+		end,
+	}
+	_G.C_NamePlate = {
+		GetNamePlateForUnit = function(unit)
+			return world.namePlates[unit]
+		end,
+		GetNamePlates = function()
+			local list = {}
+			for _, plate in pairs(world.namePlates) do
+				list[#list + 1] = plate
+			end
+			return list
+		end,
+	}
+	return world
+end
+
+function Fake.AddNamePlate(world, unit)
+	local plate = NewWidget(world, "Frame", nil, _G.UIParent)
+	plate.namePlateUnitToken = unit
+	world.namePlates[unit] = plate
+	Fake.FireEvent(world, "NAME_PLATE_UNIT_ADDED", unit)
+	return plate
+end
+
+function Fake.RemoveNamePlate(world, unit)
+	world.namePlates[unit] = nil
+	Fake.FireEvent(world, "NAME_PLATE_UNIT_REMOVED", unit)
 end
 
 return Fake

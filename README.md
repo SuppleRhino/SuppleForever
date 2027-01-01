@@ -1,7 +1,7 @@
 # SuppleForever
 
 A World of Warcraft: Forever add-on (Interface `16001`) that combines SuppleStonks
-and SuppleCrafter into one window and one tracker. Version 1.2.3.
+and SuppleCrafter into one window and one tracker. Version 1.3.0.
 
 Price your learned recipes at the auction house, see the profit after the 5%
 listing fee and the biggest batch your gold covers, and send a buy list to chat.
@@ -12,7 +12,7 @@ you have finished.
 
 ## Install
 
-Unzip `SuppleForever-1.2.3.zip` into your Forever client's `Interface\AddOns`
+Unzip `SuppleForever-1.3.0.zip` into your Forever client's `Interface\AddOns`
 folder so you get `AddOns\SuppleForever\SuppleForever.toc`, then `/reload` and
 tick **SuppleForever** at character select.
 
@@ -51,6 +51,12 @@ recipes, quantities, craft progress and window layout live in the per-character
    advances as you level. Trees, icons, names, ranks, rows, columns,
    tier requirements and prerequisites all come from the live client data, and
    plans are saved per class and tree in `SuppleTalentDB`.
+7. Hostile enemies tied to an active quest sparkle on their nameplates,
+   including kill targets and mobs the client links to a quest item. The
+   sparkle uses Blizzard's native texture and does not change soft-targeting,
+   interact-key or self-cast settings. The client does not expose loot tables,
+   so drop sources are recognised only when the game itself marks the unit as
+   quest-related or shows a quest objective on its tooltip.
 
 The tracker lists each material with `Bag / Bank` owned and **Need** remaining,
 plus the number still missing in red or a green check when covered. Craft
@@ -94,10 +100,12 @@ personal fan project; see `LICENSE` and `CHANGELOG.md`.
 
 ## Development
 
-Pure logic lives in `Stonks_Engine.lua`, `Crafter_Core.lua` and
-`Talents_Core.lua`, with no WoW API calls. `Bridge.lua` connects the
-SuppleStonks detail pane to the SuppleCrafter tracker and adds `/sf plan`, while
-`Talents_UI.lua` reads live `C_Traits` data and draws the planner. Offline tests
+Pure logic lives in `Stonks_Engine.lua`, `Crafter_Core.lua`,
+`Talents_Core.lua` and `QuestSparkles_Core.lua`, with no WoW API calls.
+`Bridge.lua` connects the SuppleStonks detail pane to the SuppleCrafter tracker
+and adds `/sf plan`, while `Talents_UI.lua` reads live `C_Traits` data and draws
+the planner and `QuestSparkles_UI.lua` draws nameplate sparkles for quest
+enemies. Offline tests
 need Lua 5.1 (on `PATH` or in `%LUA51_DIR%`):
 
 ```powershell
@@ -114,7 +122,7 @@ with a top-level `SuppleForever` folder and writes its SHA-256.
 Bump `SuppleForever.toc`, `README.md`, `Stonks_Core.lua` (`ns.VERSION`) and
 `CHANGELOG.md` together, commit, then build a matching zip for every iteration:
 
-- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.2.3` -> `1.2.4`).
-- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.2.3` -> `1.3.0`).
+- Minor tweak or improvement: `0.0.(N+1)` (patch bump, e.g. `1.3.0` -> `1.3.1`).
+- New feature: `0.(N+1).0` (minor bump, patch reset, e.g. `1.3.0` -> `1.4.0`).
 - Full redo or overhaul: `(N+1).0.0` (major bump, minor and patch reset,
-  e.g. `1.2.3` -> `2.0.0`).
+  e.g. `1.3.0` -> `2.0.0`).

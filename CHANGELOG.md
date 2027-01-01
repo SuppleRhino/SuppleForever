@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+- Added nameplate sparkles for hostile enemies tied to an active quest: kill
+  targets, mobs the client links to a quest item via
+  `C_QuestLog.UnitIsRelatedToActiveQuest`, units with a quest objective line in
+  `C_TooltipInfo.GetUnit`, and units whose name matches an unfinished objective.
+- Uses a pooled overlay with Blizzard's native `Interface\Cooldown\star4`
+  texture; changes no soft-targeting, interact-key or self-cast CVars.
+- Independent implementation; does not bundle or copy GPL-3.0 code from
+  ForeverLootSparkles or its coloring companion.
+
 ## 1.2.3
 - Fixed a leftover nil width on the "Talent data not available" notice and made
   the offline fake reject non-numeric `SetWidth` calls so it cannot regress.
